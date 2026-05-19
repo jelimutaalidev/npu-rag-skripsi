@@ -13,7 +13,7 @@
 ## File Structure
 
 ```
-E:\Dev\npu-rag-skripsi/
+E:\Dev\langchain-project\npu-rag-skripsi/
 ├── .env                              # GROQ_API_KEY, LLAMA_CLOUD_API_KEY
 ├── .gitignore                        # Exclude secrets and generated files
 ├── requirements.txt                  # Dependencies
@@ -55,7 +55,7 @@ E:\Dev\npu-rag-skripsi/
 - [ ] **Step 1: Create project structure**
 
 ```powershell
-cd E:\Dev\npu-rag-skripsi
+cd E:\Dev\langchain-project\npu-rag-skripsi
 New-Item -ItemType Directory -Force -Path src, tests, data\raw, data\eval, data\results, notebooks
 New-Item -ItemType File -Path src/__init__.py, tests/__init__.py
 New-Item -ItemType File -Path data/raw/.gitkeep, data/eval/.gitkeep, data/results/.gitkeep, notebooks/.gitkeep
@@ -106,7 +106,7 @@ scipy>=1.11.0
 - [ ] **Step 5: Install dependencies**
 
 ```powershell
-cd E:\Dev\npu-rag-skripsi
+cd E:\Dev\langchain-project\npu-rag-skripsi
 ..\langchain-env\Scripts\pip.exe install -r requirements.txt
 ```
 
@@ -992,7 +992,7 @@ git commit -m "feat: comparison notebook with visualization"
 - [ ] **Step 1: Run full pipeline**
 
 ```bash
-cd E:\Dev\npu-rag-skripsi
+cd E:\Dev\langchain-project\npu-rag-skripsi
 ..\langchain-env\Scripts\python.exe -c "
 from src.parse import parse_pdf_to_markdown
 from src.ingest import ingest_markdown
