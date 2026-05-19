@@ -1,0 +1,165 @@
+"""RAGAS evaluation pipeline for comparing conventional and agentic RAG."""
+import os
+import json
+import random
+import numpy as np
+from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv()
+
+random.seed(42)
+np.random.seed(42)
+
+
+def load_eval_dataset(path: str = "data/eval/eval_questions.jsonl") -> list[dict]:
+    """Load evaluation questions from JSONL file.
+
+    Args:
+        path: Path to JSONL file.
+
+    Returns:
+        List of dicts with 'question' and 'ground_truth' keys.
+    """
+    questions = []
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                questions.append(json.loads(line))
+
+    if not questions:
+        raise ValueError(f"Eval dataset at {path} is empty")
+
+    return questions
+
+
+def run_pipeline_on_dataset(pipeline_fn, questions: list[dict], retriever) -> list[dict]:
+    """Run a pipeline on all eval questions and collect results.
+
+    Args:
+        pipeline_fn: Function that takes (query, retriever, llm) or just (query).
+        questions: List of eval questions.
+        retriever: ChromaDB retriever.
+
+    Returns:
+        List of result dicts with question, answer, contexts, ground_truth.
+    """
+    results = []
+    for i, q in enumerate(questions):
+        print(f"  [{i+1}/{len(questions)}] {q['question']}")
+        result = pipeline_fn(q["question"])
+        results.append({
+            "question": q["question"],
+            "answer": result["answer"],
+            "contexts": result["contexts"],
+            "ground_truth": q["ground_truth"],
+        })
+    return results
+
+
+def compute_ragas_metrics(results: list[dict]) -> dict:
+    """Compute RAGAS metrics for a set of results.
+
+    Args:
+        results: List of result dicts from run_pipeline_on_dataset.
+
+    Returns:
+        Dict of metric name -> average score.
+    """
+    from ragas import evaluate
+    from ragas.metrics import faithfulness, answer_relevancy, context_precision, context_recall, answer_correctness
+    from datasets import Dataset
+
+    dataset = Dataset.from_list(results)
+
+    ragas_result = evaluate(
+        dataset,
+        metrics=[faithfulness, answer_relevancy, context_precision, context_recall, answer_correctness],
+    )
+
+    return {name: score for name, score in zip(ragas_result.metric_names, ragas_result.scores)}
+
+
+def save_results(results: list[dict], metrics: dict, path: str):
+    """Save results and metrics to JSONL and summary JSON.
+
+    Args:
+        results: Per-question results.
+        metrics: Aggregated RAGAS metrics.
+        path: Output directory.
+    """
+    os.makedirs(path, exist_ok=True)
+
+    results_path = os.path.join(path, "results.jsonl")
+    with open(results_path, "w", encoding="utf-8") as f:
+        for r in results:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+    summary_path = os.path.join(path, "summary.json")
+    with open(summary_path, "w", encoding="utf-8") as f:
+        json.dump({"metrics": metrics, "num_questions": len(results)}, f, indent=2)
+
+    print(f"Results saved to {results_path}")
+    print(f"Summary saved to {summary_path}")
+
+
+def main():
+    """Run full evaluation: both pipelines -> RAGAS metrics -> save results."""
+    from src.ingest import load_chroma
+    from langchain_groq import ChatGroq
+
+    llm = ChatGroq(model="llama-3.1-70b-8192", temperature=0)
+    vector_store = load_chroma()
+    retriever = vector_store.as_retriever(search_kwargs={"k": 4})
+    questions = load_eval_dataset()
+
+    print(f"Loaded {len(questions)} eval questions")
+    print(f"ChromaDB collection has {vector_store._collection.count()} documents")
+
+    from src.conventional_rag import conventional_rag
+
+    print("\n=== Running Conventional RAG ===")
+    conv_results = []
+    for i, q in enumerate(questions):
+        print(f"  [{i+1}/{len(questions)}] {q['question']}")
+        result = conventional_rag(q["question"], retriever, llm)
+        conv_results.append({
+            "question": q["question"],
+            "answer": result["answer"],
+            "contexts": result["contexts"],
+            "ground_truth": q["ground_truth"],
+        })
+
+    print("\nComputing RAGAS metrics for Conventional RAG...")
+    conv_metrics = compute_ragas_metrics(conv_results)
+    save_results(conv_results, conv_metrics, "data/results/conventional")
+
+    from src.agentic_rag import build_agentic_rag
+
+    print("\n=== Running Agentic RAG ===")
+    agentic_fn = build_agentic_rag(retriever, llm)
+    agent_results = []
+    for i, q in enumerate(questions):
+        print(f"  [{i+1}/{len(questions)}] {q['question']}")
+        result = agentic_fn(q["question"])
+        agent_results.append({
+            "question": q["question"],
+            "answer": result["answer"],
+            "contexts": result["contexts"],
+            "ground_truth": q["ground_truth"],
+        })
+
+    print("\nComputing RAGAS metrics for Agentic RAG...")
+    agent_metrics = compute_ragas_metrics(agent_results)
+    save_results(agent_results, agent_metrics, "data/results/agentic")
+
+    print("\n=== COMPARISON ===")
+    print(f"{'Metric':<25} {'Conventional':>12} {'Agentic':>12}")
+    print("-" * 50)
+    for metric in conv_metrics:
+        print(f"{metric:<25} {conv_metrics[metric]:>12.4f} {agent_metrics[metric]:>12.4f}")
+
+
+if __name__ == "__main__":
+    main()
