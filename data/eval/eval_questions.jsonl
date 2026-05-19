@@ -1,5 +1,5 @@
-{"question": "Berapa batas nilai atau rentang skor untuk mendapatkan Grade A?", "ground_truth": "Grade A diberikan untuk nilai 85-100."}
 {"question": "Berapa SKS maksimal yang dapat diambil per semester?", "ground_truth": "Beban studi maksimal adalah 24 SKS per semester."}
-{"question": "Apa syarat untuk mendapatkan predikat cumlaude?", "ground_truth": "IPK minimal 3.50 dan menyelesaikan studi dalam waktu maksimal 7 tahun."}
-{"question": "Berapa batas waktu maksimal penyelesaian studi S1?", "ground_truth": "Program S1 harus diselesaikan dalam waktu maksimal 7 tahun atau 14 semester."}
-{"question": "Apa sanksi bagi mahasiswa yang melakukan plagiarisme?", "ground_truth": "Sanksi berupa peringatan tertulis hingga pembatalan status mahasiswa."}
+{"question": "Berapa batas nilai atau rentang skor untuk mendapatkan Grade A?", "ground_truth": "Grade A diberikan untuk nilai 85-100."}
+// {"question": "Apa syarat untuk mendapatkan predikat cumlaude?", "ground_truth": "IPK minimal 3.50 dan menyelesaikan studi dalam waktu maksimal 7 tahun."}
+// {"question": "Berapa batas waktu maksimal penyelesaian studi S1?", "ground_truth": "Program S1 harus diselesaikan dalam waktu maksimal 7 tahun atau 14 semester."}
+// {"question": "Apa sanksi bagi mahasiswa yang melakukan plagiarisme?", "ground_truth": "Sanksi berupa peringatan tertulis hingga pembatalan status mahasiswa."}

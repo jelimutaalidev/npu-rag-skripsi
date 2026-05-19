@@ -1,8 +1,11 @@
 """Ingest markdown text into ChromaDB vector store."""
 import os
+from dotenv import load_dotenv
 from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
 from langchain_chroma import Chroma
-from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_huggingface import HuggingFaceEndpointEmbeddings
+
+load_dotenv()
 
 COLLECTION_NAME = "npu_handbook"
 
@@ -18,8 +21,11 @@ CHUNKING_CONFIG = {
 
 
 def get_embeddings():
-    """Get HuggingFace embedding model."""
-    return HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
+    """Get BAAI bge-m3 embeddings via HuggingFace Inference API (no local download)."""
+    return HuggingFaceEndpointEmbeddings(
+        model="BAAI/bge-m3",
+        huggingfacehub_api_token=os.getenv("HF_TOKEN"),
+    )
 
 
 def ingest_markdown(markdown_text: str, persist_dir: str = "data/chroma_db") -> Chroma:

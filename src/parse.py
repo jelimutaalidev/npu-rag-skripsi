@@ -1,6 +1,7 @@
 """Parse PDF to markdown using LlamaParse (LlamaCloud v2 SDK)."""
 import os
 import asyncio
+from dotenv import load_dotenv
 from llama_cloud import AsyncLlamaCloud
 from llama_cloud.types.parsing_create_params import (
     OutputOptions,
@@ -10,6 +11,8 @@ from llama_cloud.types.parsing_create_params import (
     ProcessingOptionsAutoModeConfiguration,
     ProcessingOptionsAutoModeConfigurationParsingConf,
 )
+
+load_dotenv()
 
 NPU_PARSING_INSTRUCTION = """
 Dokumen ini adalah Buku Pedoman Akademik dan Kemahasiswaan Universitas Nusa Putra.
