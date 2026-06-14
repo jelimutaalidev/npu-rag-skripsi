@@ -46,7 +46,7 @@ def test_extract_contexts_ignores_non_tool_messages():
 
 def test_max_iterations_constant():
     """Test that MAX_ITERATIONS is set to prevent runaway loops."""
-    assert MAX_ITERATIONS == 3
+    assert MAX_ITERATIONS == 5
 
 
 def test_system_prompt_defined():
@@ -64,7 +64,8 @@ def test_rewrite_prompt_includes_previous_queries():
 
 
 def test_grade_prompt_checks_for_answer():
-    """Test that GRADE_PROMPT checks for specific answer, not just relevance."""
-    from src.agentic_rag import GRADE_PROMPT
-    assert "CONTAINS THE ANSWER" in GRADE_PROMPT
-    assert "specific, concrete information" in GRADE_PROMPT
+    """Test that GRADE_SUB_PROMPT checks for specific answer per sub-question."""
+    from src.agentic_rag import GRADE_SUB_PROMPT
+    assert "JAWABAN spesifik" in GRADE_SUB_PROMPT
+    assert "Sub-pertanyaan" in GRADE_SUB_PROMPT
+    assert "YA" in GRADE_SUB_PROMPT

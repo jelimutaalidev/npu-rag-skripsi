@@ -655,6 +655,12 @@ def main():
         help="Skip LangSmith evaluation, only run RAGAS metrics",
     )
     parser.add_argument(
+        "--max-new-questions",
+        type=int,
+        default=None,
+        help="Limit to N new (not yet evaluated) questions per pipeline (default: all)",
+    )
+    parser.add_argument(
         "--upload",
         type=str,
         choices=["true", "false"],
@@ -687,6 +693,14 @@ def main():
     conv_new_questions = [q for q in questions if q["question"] not in conv_done] if args.pipeline in ("conventional", "both") else []
     agent_new_questions = [q for q in questions if q["question"] not in agent_done] if args.pipeline in ("agentic", "both") else []
 
+    if args.max_new_questions:
+        conv_new_questions = conv_new_questions[:args.max_new_questions]
+        agent_new_questions = agent_new_questions[:args.max_new_questions]
+        if conv_new_questions:
+            print(f"Batch mode: running first {args.max_new_questions} new conventional question(s)")
+        if agent_new_questions:
+            print(f"Batch mode: running first {args.max_new_questions} new agentic question(s)")
+
     conv_results = None
     agent_results = None
     conv_metrics = None
@@ -697,13 +711,22 @@ def main():
         if conv_new_questions:
             print(f"\n=== Running Conventional RAG ({len(conv_new_questions)} new question(s)) ===")
             conv_results = run_conventional_pipeline(conv_new_questions, retriever, llm)
-            # Combine existing + new for metrics computation
-            all_conv = conv_existing + conv_results
-            print("\nComputing RAGAS metrics for Conventional RAG...")
-            conv_metrics, conv_per_q = compute_ragas_metrics(all_conv)
-            new_per_q = conv_per_q[len(conv_existing):]
+            # Score only NEW results, then merge with existing per-question metrics
+            print("\nComputing RAGAS metrics for new Conventional results only...")
+            _, conv_per_q = compute_ragas_metrics(conv_results)
             for i, r in enumerate(conv_results):
-                r.update(new_per_q[i])
+                r.update(conv_per_q[i])
+            # Combine old + new per-question metrics for overall averages
+            all_per_q = []
+            for r in conv_existing + conv_results:
+                row = {k: r.get(k) for k in ("faithfulness", "answer_relevancy", "context_precision", "context_recall", "answer_correctness")}
+                row = {k: v for k, v in row.items() if v is not None}
+                all_per_q.append(row)
+            conv_metrics = {}
+            for metric in ("faithfulness", "answer_relevancy", "context_precision", "context_recall", "answer_correctness"):
+                vals = [q[metric] for q in all_per_q if metric in q and q[metric] is not None]
+                if vals:
+                    conv_metrics[metric] = sum(vals) / len(vals)
             save_results(conv_results, conv_metrics, "data/results/conventional")
         elif conv_existing:
             print("\n=== Conventional RAG: All questions already evaluated ===")
@@ -727,13 +750,22 @@ def main():
         if agent_new_questions:
             print(f"\n=== Running Agentic RAG ({len(agent_new_questions)} new question(s)) ===")
             agent_results = run_agentic_pipeline(agent_new_questions, retriever, llm)
-            # Combine existing + new for metrics computation
-            all_agent = agent_existing + agent_results
-            print("\nComputing RAGAS metrics for Agentic RAG...")
-            agent_metrics, agent_per_q = compute_ragas_metrics(all_agent)
-            new_per_q = agent_per_q[len(agent_existing):]
+            # Score only NEW results, then merge with existing per-question metrics
+            print("\nComputing RAGAS metrics for new Agentic results only...")
+            _, new_per_q = compute_ragas_metrics(agent_results)
             for i, r in enumerate(agent_results):
                 r.update(new_per_q[i])
+            # Combine old + new per-question metrics for overall averages
+            all_per_q = []
+            for r in agent_existing + agent_results:
+                row = {k: r.get(k) for k in ("faithfulness", "answer_relevancy", "context_precision", "context_recall", "answer_correctness")}
+                row = {k: v for k, v in row.items() if v is not None}
+                all_per_q.append(row)
+            agent_metrics = {}
+            for metric in ("faithfulness", "answer_relevancy", "context_precision", "context_recall", "answer_correctness"):
+                vals = [q[metric] for q in all_per_q if metric in q and q[metric] is not None]
+                if vals:
+                    agent_metrics[metric] = sum(vals) / len(vals)
             save_results(agent_results, agent_metrics, "data/results/agentic")
         elif agent_existing:
             print("\n=== Agentic RAG: All questions already evaluated ===")

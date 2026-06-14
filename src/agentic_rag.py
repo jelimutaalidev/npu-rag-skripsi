@@ -2,40 +2,50 @@
 
 This implements the thesis requirement of "Self-Correcting Agent dengan Iterative Retrieval" with:
 1. Iterative search (multiple retrieval rounds with strategic query reformulation)
-2. Relevance evaluation (grade whether retrieved context contains the answer)
+2. Relevance evaluation — per sub-question grading (v2: sub-question decomposition + partial answer)
 3. Query reformulation (analyze what's missing, generate targeted search queries)
 4. Self-correction (refine approach based on retrieval feedback, avoid repeating queries)
 
-Graph structure:
-    START -> generate_query -> retrieve -> collect_contexts -> grade_documents
-                                                              ├─ "yes" -> generate_answer -> END
-                                                              └─ "no"  -> rewrite_query -> generate_query (loop, max 3)
+Graph structure (v2):
+    START -> decompose_question -> generate_query -> retrieve -> collect_contexts -> grade_sub_questions
+                                                                                    ├─ synthesize_answer -> END
+                                                                                    └─ rewrite_query -> generate_query (loop, max 5)
 """
 from typing import Callable, Literal
+from pydantic import BaseModel, Field
 from langchain.tools import tool
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import StateGraph, MessagesState, START, END
 from langgraph.prebuilt import ToolNode
 
 
 SYSTEM_PROMPT = """Anda adalah asisten yang membantu menjawab pertanyaan tentang Buku Pedoman Akademik
-dan Kemahasiswaan Universitas Nusa Putra. Jawab berdasarkan konteks yang diberikan.
-Jika informasi tidak ada dalam konteks, katakan "Saya tidak menemukan informasi
-tersebut dalam dokumen." Jawab dalam Bahasa Indonesia."""
+dan Kemahasiswaan Universitas Nusa Putra.
 
-GRADE_PROMPT = """You are a grader assessing whether the retrieved document CONTAINS THE ANSWER to the user question.
+ATURAN PENTING:
+1. Anda WAJIB mencari informasi terlebih dahulu menggunakan search_handbook tool SEBELUM menjawab.
+2. Jangan menjawab dari pengetahuan Anda sendiri. HANYA gunakan informasi dari hasil pencarian.
+3. Jawab dalam Bahasa Indonesia.
+4. Jika informasi tidak ditemukan setelah 3 kali pencarian, katakan: 'Saya tidak menemukan informasi tersebut dalam dokumen.'"""
 
-Here is the retrieved document:
+DECOMPOSE_PROMPT = """Analisis pertanyaan berikut. Jika mengandung MULTIPLE sub-pertanyaan
+yang membutuhkan informasi dari berbagai bagian dokumen, pisahkan menjadi sub-pertanyaan individual.
+Jika hanya 1 intent, sub_questions harus kosong.
+
+Pertanyaan: {question}"""
+
+GRADE_SUB_PROMPT = """Anda adalah grader yang menilai apakah dokumen mengandung JAWABAN spesifik
+untuk sub-pertanyaan berikut.
+
+Sub-pertanyaan: {sub_question}
+
+Dokumen:
 {context}
 
-Here is the user question:
-{question}
+Jawab hanya YA jika dokumen mengandung informasi konkret (angka spesifik, aturan jelas, definisi)
+yang langsung menjawab sub-pertanyaan. Jawab TIDAK jika tidak.
 
-Grade 'yes' ONLY if the document contains specific, concrete information that directly answers the question
-(e.g., exact numbers, specific rules, clear definitions).
-Grade 'no' if the document is related but does NOT contain the specific answer.
-
-Score:"""
+Jawaban:"""
 
 REWRITE_PROMPT = """You are analyzing retrieved information to find a specific answer to a user question.
 
@@ -56,17 +66,34 @@ Return ONLY the search query text, nothing else.
 
 New search query:"""
 
-GENERATE_PROMPT = """You are an assistant for question-answering tasks.
-Use the following pieces of retrieved context to answer the question.
-If you don't know the answer, just say that you don't know.
-Use three sentences maximum and keep the answer concise.
+SYNTHESIZE_PROMPT = """Anda adalah asisten QA untuk Buku Pedoman Akademik Universitas Nusa Putra.
 
-Question: {question}
-Context: {context}
+Gunakan konteks berikut untuk menjawab pertanyaan.
 
-Answer:"""
+ATURAN:
+1. HANYA gunakan fakta yang EKSPLISIT dalam konteks.
+2. DILARANG KERAS menggunakan tabel markdown. Hanya gunakan paragraf atau numbered list (1. 2. 3.) jika ada beberapa poin.
+   CONTOH YANG BENAR: "Terdapat tiga kelas: Reguler, Blended Learning, dan Internasional."
+   CONTOH YANG SALAH: "| Kelas | Keterangan |\n|-------|------------|"
+3. Jika informasi tidak ada di konteks, tulis: "Tidak ditemukan informasi mengenai [topik]."
+4. Jawab per sub-pertanyaan secara terpisah.
+5. Jawab dalam Bahasa Indonesia.
+6. Berikan jawaban yang informatif — jelaskan dengan kalimat utuh, jangan cuma satu kata.
 
-MAX_ITERATIONS = 3
+Pertanyaan: {question}
+Konteks: {context}
+
+Jawaban:"""
+
+MAX_ITERATIONS = 5
+
+
+class Decomposition(BaseModel):
+    """Hasil pemecahan pertanyaan menjadi sub-pertanyaan."""
+    main_intent: str = Field(description="Inti pertanyaan")
+    sub_questions: list[str] = Field(
+        description="Sub-pertanyaan, kosong [] jika single question"
+    )
 
 
 class AgentState(MessagesState):
@@ -75,6 +102,10 @@ class AgentState(MessagesState):
     contexts: list[str]
     sources: list[dict]
     previous_queries: list[str]
+    main_intent: str
+    sub_questions: list[str]
+    sub_answers: list[dict]
+    _grade: str
 
 
 def build_agentic_rag(retriever, llm) -> Callable:
@@ -98,6 +129,9 @@ def build_agentic_rag(retriever, llm) -> Callable:
             - tool_calls (list[dict]): Log of tool calls made
             - iterations (int): Number of retrieval iterations
             - previous_queries (list[str]): All search queries attempted
+            - main_intent (str): Core question intent (from decompose)
+            - sub_questions (list[str]): Decomposed sub-questions
+            - sub_answers (list[dict]): Per sub-question grading results
     """
 
     _last_retrieval_metadata: list[dict] = []
@@ -117,13 +151,25 @@ def build_agentic_rag(retriever, llm) -> Callable:
 
     tool_node = ToolNode([search_handbook])
 
+    def decompose_question(state: AgentState):
+        """Decompose multi-part questions into sub-questions using structured output."""
+        prompt = DECOMPOSE_PROMPT.format(question=state["messages"][0].content)
+        llm_structured = llm.with_structured_output(Decomposition)
+        result = llm_structured.invoke([{"role": "user", "content": prompt}])
+        return {
+            "main_intent": result.main_intent,
+            "sub_questions": result.sub_questions,
+        }
+
     def generate_query(state: AgentState):
         """Call the model to generate a response or decide to retrieve.
 
         On first iteration, uses the original question.
         On subsequent iterations, the rewritten query is already in messages.
+
+        Prepends SYSTEM_PROMPT to ensure the model always searches first.
         """
-        messages = state["messages"]
+        messages = [SystemMessage(content=SYSTEM_PROMPT)] + list(state["messages"])
         response = llm.bind_tools([search_handbook]).invoke(messages)
         return {"messages": [response]}
 
@@ -149,24 +195,39 @@ def build_agentic_rag(retriever, llm) -> Callable:
 
         return {"contexts": contexts, "sources": sources, "previous_queries": previous_queries}
 
-    def grade_documents(state: AgentState) -> Literal["generate_answer", "rewrite_query"]:
-        """Determine whether the retrieved context contains the ANSWER to the question.
+    def grade_sub_questions(state: AgentState) -> Literal["synthesize_answer", "rewrite_query"]:
+        """Grade whether retrieved context answers each sub-question independently.
 
-        Uses text-based grading since gpt-oss-120b does not support structured output.
-        Grades 'yes' only if the context contains specific, concrete information that
-        directly answers the question — not just related content.
+        For single questions: binary yes/no (backward compatible).
+        For multi-part questions: per sub-question evaluation. If at least one sub-question
+        is answered, route to synthesize_answer for partial answer. Otherwise, rewrite.
         """
-        question = state["messages"][0].content
-        context = state["messages"][-1].content
+        sub_qs = state.get("sub_questions", [])
+        all_context = "\n\n".join(state.get("contexts", []))
 
-        prompt = GRADE_PROMPT.format(question=question, context=context)
-        response = llm.invoke([{"role": "user", "content": prompt}])
-        score = response.content.strip().lower()
+        if not sub_qs:
+            prompt = GRADE_SUB_PROMPT.format(
+                sub_question=state["messages"][0].content,
+                context=all_context,
+            )
+            response = llm.invoke([{"role": "user", "content": prompt}])
+            is_yes = "ya" in response.content.strip().lower()
+            return "synthesize_answer" if is_yes else "rewrite_query"
 
-        if "yes" in score:
-            return "generate_answer"
-        else:
-            return "rewrite_query"
+        results = []
+        found_any = False
+        for sq in sub_qs:
+            prompt = GRADE_SUB_PROMPT.format(sub_question=sq, context=all_context)
+            response = llm.invoke([{"role": "user", "content": prompt}])
+            found = "ya" in response.content.strip().lower()
+            results.append({"sub_q": sq, "found": found})
+            if found:
+                found_any = True
+
+        state["sub_answers"] = results
+        if found_any:
+            return "synthesize_answer"
+        return "rewrite_query"
 
     def rewrite_query(state: AgentState):
         """Analyze what's missing from current context and generate a targeted search query.
@@ -190,11 +251,11 @@ def build_agentic_rag(retriever, llm) -> Callable:
             "iteration": iteration,
         }
 
-    def generate_answer(state: AgentState):
-        """Generate an answer based on the original question and retrieved context."""
+    def synthesize_answer(state: AgentState):
+        """Generate an answer with strict faithfulness and partial answer support."""
         question = state["messages"][0].content
-        context = state["messages"][-1].content
-        prompt = GENERATE_PROMPT.format(question=question, context=context)
+        context = "\n\n".join(state.get("contexts", []))
+        prompt = SYNTHESIZE_PROMPT.format(question=question, context=context)
         response = llm.invoke([{"role": "user", "content": prompt}])
         return {"messages": [response]}
 
@@ -205,22 +266,24 @@ def build_agentic_rag(retriever, llm) -> Callable:
             return "retrieve"
         return END
 
-    def route_on_iteration(state: AgentState) -> Literal["generate_query", "generate_answer"]:
+    def route_on_iteration(state: AgentState) -> Literal["generate_query", "synthesize_answer"]:
         """Route based on iteration count — stop after MAX_ITERATIONS."""
         if state.get("iteration", 0) < MAX_ITERATIONS:
             return "generate_query"
-        return "generate_answer"
+        return "synthesize_answer"
 
     # Build the graph
     workflow = StateGraph(AgentState)
 
+    workflow.add_node("decompose_question", decompose_question)
     workflow.add_node("generate_query", generate_query)
     workflow.add_node("retrieve", tool_node)
     workflow.add_node("collect_contexts", collect_contexts)
     workflow.add_node("rewrite_query", rewrite_query)
-    workflow.add_node("generate_answer", generate_answer)
+    workflow.add_node("synthesize_answer", synthesize_answer)
 
-    workflow.add_edge(START, "generate_query")
+    workflow.add_edge(START, "decompose_question")
+    workflow.add_edge("decompose_question", "generate_query")
 
     workflow.add_conditional_edges(
         "generate_query",
@@ -232,17 +295,17 @@ def build_agentic_rag(retriever, llm) -> Callable:
 
     workflow.add_conditional_edges(
         "collect_contexts",
-        grade_documents,
-        {"generate_answer": "generate_answer", "rewrite_query": "rewrite_query"},
+        grade_sub_questions,
+        {"synthesize_answer": "synthesize_answer", "rewrite_query": "rewrite_query"},
     )
 
     workflow.add_conditional_edges(
         "rewrite_query",
         route_on_iteration,
-        {"generate_query": "generate_query", "generate_answer": "generate_answer"},
+        {"generate_query": "generate_query", "synthesize_answer": "synthesize_answer"},
     )
 
-    workflow.add_edge("generate_answer", END)
+    workflow.add_edge("synthesize_answer", END)
 
     graph = workflow.compile()
 
@@ -253,6 +316,10 @@ def build_agentic_rag(retriever, llm) -> Callable:
             "contexts": [],
             "sources": [],
             "previous_queries": [],
+            "main_intent": "",
+            "sub_questions": [],
+            "sub_answers": [],
+            "_grade": "",
         }
         result = graph.invoke(initial_state)
 
@@ -272,6 +339,9 @@ def build_agentic_rag(retriever, llm) -> Callable:
             "tool_calls": tool_calls_log,
             "iterations": result.get("iteration", 0),
             "previous_queries": result.get("previous_queries", []),
+            "main_intent": result.get("main_intent", ""),
+            "sub_questions": result.get("sub_questions", []),
+            "sub_answers": result.get("sub_answers", []),
         }
 
     return run
