@@ -1,6 +1,7 @@
 import pytest
-from src.agentic_rag import build_agentic_rag, SYSTEM_PROMPT
-from unittest.mock import MagicMock
+from src.agentic_rag import build_agentic_rag, SYSTEM_PROMPT, _extract_contexts, MAX_ITERATIONS
+from unittest.mock import MagicMock, patch
+
 
 def test_build_agentic_rag_returns_callable():
     """Test that build_agentic_rag returns a callable function."""
@@ -8,32 +9,62 @@ def test_build_agentic_rag_returns_callable():
     mock_retriever.invoke.return_value = [
         MagicMock(page_content="Test context"),
     ]
-    
+
     mock_llm = MagicMock()
-    mock_llm.invoke.return_value = MagicMock(content="Test answer")
-    
+
     agent_fn = build_agentic_rag(mock_retriever, mock_llm)
     assert callable(agent_fn)
 
-def test_agentic_rag_full_loop():
-    """Test the full agentic RAG loop with mocks."""
-    mock_retriever = MagicMock()
-    mock_retriever.invoke.side_effect = [
-        [MagicMock(page_content="Context from first retrieval")],
-        [MagicMock(page_content="Context from second retrieval")],
-    ]
-    
-    mock_llm = MagicMock()
-    mock_llm.invoke.side_effect = [
-        MagicMock(content="rewritten query"),
-        MagicMock(content="Final answer based on context"),
-    ]
-    
-    agent_fn = build_agentic_rag(mock_retriever, mock_llm)
-    result = agent_fn("Test question?")
-    
-    assert "answer" in result
-    assert "contexts" in result
-    assert len(result["contexts"]) == 2
-    assert mock_retriever.invoke.call_count == 2
-    assert mock_llm.invoke.call_count == 2
+
+def test_extract_contexts_from_tool_messages():
+    """Test that _extract_contexts correctly extracts tool message content."""
+    tool_msg = MagicMock()
+    tool_msg.type = "tool"
+    tool_msg.content = "Retrieved context here"
+
+    ai_msg = MagicMock()
+    ai_msg.type = "ai"
+    ai_msg.content = "Final answer"
+
+    contexts = _extract_contexts([ai_msg, tool_msg, ai_msg])
+    assert contexts == ["Retrieved context here"]
+
+
+def test_extract_contexts_ignores_non_tool_messages():
+    """Test that _extract_contexts ignores non-tool messages."""
+    ai_msg = MagicMock()
+    ai_msg.type = "ai"
+    ai_msg.content = "Some answer"
+
+    human_msg = MagicMock()
+    human_msg.type = "human"
+    human_msg.content = "Some question"
+
+    contexts = _extract_contexts([ai_msg, human_msg])
+    assert contexts == []
+
+
+def test_max_iterations_constant():
+    """Test that MAX_ITERATIONS is set to prevent runaway loops."""
+    assert MAX_ITERATIONS == 3
+
+
+def test_system_prompt_defined():
+    """Test that SYSTEM_PROMPT is defined and non-empty."""
+    assert SYSTEM_PROMPT
+    assert isinstance(SYSTEM_PROMPT, str)
+    assert len(SYSTEM_PROMPT) > 50
+
+
+def test_rewrite_prompt_includes_previous_queries():
+    """Test that REWRITE_PROMPT includes previous_queries placeholder."""
+    from src.agentic_rag import REWRITE_PROMPT
+    assert "{previous_queries}" in REWRITE_PROMPT
+    assert "Previous search queries" in REWRITE_PROMPT
+
+
+def test_grade_prompt_checks_for_answer():
+    """Test that GRADE_PROMPT checks for specific answer, not just relevance."""
+    from src.agentic_rag import GRADE_PROMPT
+    assert "CONTAINS THE ANSWER" in GRADE_PROMPT
+    assert "specific, concrete information" in GRADE_PROMPT

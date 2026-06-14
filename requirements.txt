@@ -13,3 +13,5 @@ pytest>=8.0.0
 pandas>=2.0.0
 matplotlib>=3.8.0
 scipy>=1.11.0
+langsmith>=0.3.13
+litellm>=1.0.0

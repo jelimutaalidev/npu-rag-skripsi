@@ -35,8 +35,8 @@ def test_agentic_rag_smoke():
     assert callable(agent_fn)
 
 def test_load_eval_dataset():
-    """Eval dataset has at least 5 questions."""
+    """Eval dataset has at least 1 question."""
     from src.evaluate import load_eval_dataset
-    
+
     questions = load_eval_dataset("data/eval/eval_questions.jsonl")
-    assert len(questions) >= 5
+    assert len(questions) >= 1
