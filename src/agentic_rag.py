@@ -11,7 +11,7 @@ Graph structure (v2):
                                                                                     ├─ synthesize_answer -> END
                                                                                     └─ rewrite_query -> generate_query (loop, max 5)
 """
-from typing import Callable, Literal
+from typing import Callable, Generator, Literal
 from pydantic import BaseModel, Field
 from langchain.tools import tool
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -343,6 +343,42 @@ def build_agentic_rag(retriever, llm) -> Callable:
             "sub_questions": result.get("sub_questions", []),
             "sub_answers": result.get("sub_answers", []),
         }
+
+    def stream_run(query: str) -> Generator[dict, None, None]:
+        """Run the agentic RAG graph with streaming, yielding real-time updates.
+
+        Yields StreamPart dicts from LangGraph with types:
+            - "updates": state changes after each node execution
+            - "messages": LLM token chunks for real-time streaming
+
+        Args:
+            query: User question string.
+
+        Yields:
+            dict with keys "type", "data" (and "ns" when using v2).
+        """
+        initial_state = {
+            "messages": [HumanMessage(content=query)],
+            "iteration": 0,
+            "contexts": [],
+            "sources": [],
+            "previous_queries": [],
+            "main_intent": "",
+            "sub_questions": [],
+            "sub_answers": [],
+            "_grade": "",
+        }
+        for chunk in graph.stream(
+            initial_state,
+            stream_mode=["updates", "messages"],
+            version="v2",
+        ):
+            yield chunk
+
+    # Attach stream_run as attribute of run for backward compatibility.
+    # Existing callers of build_agentic_rag() still receive a single Callable;
+    # new callers can access stream_run via rag.stream_run(question).
+    run.stream_run = stream_run
 
     return run
 

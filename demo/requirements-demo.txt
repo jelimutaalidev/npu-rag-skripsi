@@ -1,0 +1,6 @@
+# Additional dependencies for running the Streamlit demo
+# Install alongside the main requirements.txt:
+#   pip install -r requirements.txt
+#   pip install -r demo/requirements-demo.txt
+
+streamlit>=1.28.0
