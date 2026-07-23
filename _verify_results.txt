@@ -1,0 +1,140 @@
+=== TASK 1: Cari chunk "30 SKS" di collection ===
+
+Query: jumlah kredit konversi yang diakui dalam program ini adalah sebanyak 30 SKS
+  [0] (643c)
+       h1=2.11 GRADUATION KELULUSAN
+       content: Mahasiswa dinyatakan lulus apabila sudah menempuh kelulusan semua mata kuliah dan melaksanakan sidang final project (Skripsi/Tesis/Tugas Akhir). Untuk Program Sarjana minimal Jumlah SKS yang ditempuh dan dinyatakan lulus adalah minimal sebanyak 144 SKS, dan untuk magister adalah minimal sebanyak 54 SKS.  
+Students are declared to have graduated if they have completed all courses and completed the final project (Thesis/Dissertation/Final Assignment) examination. For the Bachelor's Program, the mi
+
+  [1] (1688c)
+       h1=2.1.7 DIVISI WAKIL REKTOR / 2.1.7 DIVISI ARCI
+       content: Penliaian perkuliahan dilihat dari kelulusan setiap mata kuliah yang diambil, sehingga penilaian dilakukan oleh dosen pengampu masing-masing mata kuliah. Adapun acuan dalam penilaian untuk setiap mata kuliah adalah sebagai berikut: | Lecture assessment is seen from the passing of each course taken, so that the assessment is carried out by the lecturer in charge of each course. The references in the assessment for each course are as follows:
+--- | ---  
+### 2.2.6.1 SISTEM KREDIT SEMESTER (SKS) | 
+
+  [2] (729c)
+       h1=2.1.7 DIVISI WAKIL REKTOR / 2.1.7 DIVISI ARCI
+       content: IPS > 3,50 dapat mengambil maksimal 24 sks | IPS > 3.50 can take a maximum of 24 credits  
+### 2.2.6.2 SISTEM PAKET MATA KULIAH | 2.2.6.2 COURSE PACKAGE SYSTEM  
+Sistem Mata kuliah yang diambil setiap semester di Universitas Nusa Putra adalah bersifat paket sejumlah 8 semester untuk S1, dan 4 Semester untuk S2. Adapun paket dapat ditambahkan mata kuliah bagi mahasiswa yang akan mengulang mata kuliah tergantung persetujuan dari Pembimbing akademik. | The course system taken each semester at Nusa 
+
+  [3] (1785c) <<<SCP>>>
+       h1=2.7.2.3 SCP-STUDENT EXCHANGE TRACK
+       content: Jalur Pertukaran Pelajar atau Student Exchange merupakan program dimana mahasiswa mengikuti perkuliahan di Perguruan Tinggi Lain. Mahasiswa dapat mengambil Mata Kuliah yang sesuai dengan Program Studinya maupun Mata kuliah lain dengan keilmuan lain diluar program studi. Jalur Student-Exchange dapat dilakukan di dalam negeri dan luar negeri dan bisa diambil di semester 6 dan/ atau 7. Setiap semester akan dikonversi sebanyak 13 SKS dan seminar SCP sebanyak 2 SKS. Perkuliahan dilakukan dalam bentuk
+
+  [4] (866c)
+       h1=2.2.8 PERBAIKAN NILAI | 2.2.8 VALUE IMPROVEMENT
+       content: Kartu Hasil Studi (KHS) Merupakan nilai mata kuliah setiap semester yang telah ditempuh oleh mahasiswa. KHS ini merupakan bukti nilai hasil perkuliahan dimana mahasiswa dapat memperoleh Indeks Prestasi Semester (IPS) yang merupakan hasil nilai dari setiap semester dan Indeks Prestasi Kumulatif (IPK) yang merupakan hasil nilai dari keseluruhan semester yang telah diambil. Nilai maksimum dari Indeks Prestasi adalah Skala 4. | Study Result Card (KHS) Is the value of each semester’s courses that hav
+
+  [5] (1708c)
+       h1=2.1.7 DIVISI WAKIL REKTOR / 2.1.7 DIVISI ARCI
+       content: 3. Belajar Mandiri (60 Menit)Pembelajaran mandiri adalah bentuk pembelajaran di mana mahasiswa secara aktif mengelola dan mengarahkan proses belajarnya sendiri, baik secara individu maupun kelompok. | 3. Independent Learning (60 Minutes)Independent learning is a form of learning in which students actively manage and direct their own learning process, both individually and in groups.  
+### 2.2.6.2 BEBAN BELAJAR | 2.2.6.2 STUDY LOAD  
+Pada program sarjana beban belajar minimal 144 (seratus empat p
+
+  [6] (1839c)
+       h1=4.8 SCIENTIFIC COMPETENCE AND ACTIVITIES KOMPETENSI DAN KEGI
+       content: Indikator kinerja tambahan yang difasilitasi oleh universitas berupa peningkatan kompetensi diwadahi melalui program SKPI. SKPI, yang merupakan akronim dari Surat Keterangan Pendamping Ijazah, tertuang dalam aturan Permendikbud No. 81 Tahun 2014. Fungsi utama SKPI adalah memberikan informasi tambahan mengenai kompetensi dan capaian belajar yang telah diperoleh oleh lulusan selama masa studi, serta memenuhi kebutuhan pasar dan karakteristik jurusan. Adapun minimal sertifikat kompetensi adalah 8 s
+
+  [7] (1099c)
+       h1=2.3.1 LEARNING MODEL
+       content: Kuliah Kerja Nyata (KKN) adalah mata kuliah dengan bobot 2 SKS, di mana mahasiswa berperan aktif secara langsung di masyarakat dalam durasi waktu yang telah ditetapkan. Mahasiswa melaksanakan kegiatan pengabdian masyarakat secara berkelompok, di bawah bimbingan dosen pembimbing lapangan. KKN dapat dilaksanakan kapan saja, baik di semester ganjil maupun genap dimulai dari semester 4. Mahasiswa dapat mendaftarkan rencana kegiatan KKN ke divisi RCSU (Research and Community Service Unit).  
+Communit
+
+  [8] (1051c)
+       h1=2.11 GRADUATION KELULUSAN
+       content: Terdapat 8 sertifikat kompetensi yang wajib dimiliki selama menjadi mahasiswa meliputi 4 sertifikat kompetensi Umum dan 4 Sertifikat kompetensi Program Studi. Untuk sertifkat kompetensi umum meliputi: Sertifikasi Bahasa Inggris, Sertifikasi Bahasa PBB, sertifikasi Public Speaking, dan Sertifikasi Tes Potensi Akademik. Untuk Sertifikasi Program studi ditentukan oleh masing-masing Program studi. 8 Sertifikat kompetensi ini akan dicantumkan pada SKPI dan juga sebagai syarat untuk mengikuti Sidang F
+
+  [9] (1620c)
+       h1=KOMPETENSI DAN KEGIATAN ILMIAH
+       content: Sertifikat Kompetensi Mahasiswa Asing adalah pengakuan resmi yang diberikan kepada mahasiswa internasional yang telah menunjukkan kemampuan dan keterampilan khusus dalam bidang tertentu selama masa studi mereka. Selama masa studi, mahasiswa asing wajib memiliki 8 sertifikat kompetensi, yang terdiri dari 4 sertifikat kompetensi umum dan 4 sertifikat kompetensi program studi. Sertifikat kompetensi umum mencakup Sertifikasi Bahasa Inggris, Sertifikasi Bahasa PBB, Sertifikasi Public Speaking berbasi
+
+=== TASK 2: Query persaingan rank ===
+
+Query 1: "SCP Internship konversi SKS total"
+  Retrieved 10 docs:
+  [0] rank 0 <<<KONV SCP>>>  * Internship Nasional adalah kegiatan magang di perusahaan/ industri dalam negeri yang telah memiliki kerjasama atau tervalidasi oleh Carrier Service Unit (CSU) Universitas Nusa Putra.
+* National Inte
+       h1=2.7.2.2 SCP-INTERNSHIP TRACK
+  [1] rank 1 <<<KONV SCP>>>  * Internship Internasional adalah kegiatan magang yang dilakukan di perusahaan atau industri di Luar Negeri
+* Internship is an internship activity carried out in a company or industry abroad.  
+* Prog
+       h1=2.7.2.2 SCP-INTERNSHIP TRACK
+  [2] rank 2 <<<KONV SCP>>>  * Riset Internasional adalah kegiatan riset secara berkelompok/grup riset (1-3 mahasiswa dalam satu penelitian) yang mengangkat objek penelitian yang dapat diangkat ke tingkat internasional.  
+* Inter
+       h1=MATA KULIAH PILIHAN
+  [3] rank 3 <<<SCP>>>  Merdeka Belajar Kampus Merdeka (MBKM) Mandiri atau Study Completion Program (SCP) di Universitas Nusa Putra adalah inisiatif pendidikan yang dirancang untuk  
+Independent Learning Independent Campus (
+       h1=PERATURAN BAGI MAHASISWA ASING
+  [4] rank 4 <<<KONV SCP>>>  * Riset Nasional adalah kegiatan riset mandiri (satu mahasiswa per penelitian) yang mengangkat objek penelitian dalam skala lokal atau nasional.  
+* National Research is an independent research activi
+       h1=MATA KULIAH PILIHAN
+  [5] rank 5 <<<KONV SCP>>>  Jalur Pertukaran Pelajar atau Student Exchange merupakan program dimana mahasiswa mengikuti perkuliahan di Perguruan Tinggi Lain. Mahasiswa dapat mengambil Mata Kuliah yang sesuai dengan Program Studi
+       h1=2.7.2.3 SCP-STUDENT EXCHANGE TRACK
+  [6] rank 6  Kartu Hasil Studi (KHS) Merupakan nilai mata kuliah setiap semester yang telah ditempuh oleh mahasiswa. KHS ini merupakan bukti nilai hasil perkuliahan dimana mahasiswa dapat memperoleh Indeks Prestas
+       h1=2.2.8 PERBAIKAN NILAI | 2.2.8 VALUE IMPR
+  [7] rank 7 <<<SCP>>>  * Students can take SCP International Research from other SCP programs in the previous semester (transfer) with the provision that they must also fulfill the mandatory outputs in SCP International Res
+       h1=2.7.2.2 SCP-INTERNSHIP TRACK
+  [8] rank 8  Penliaian perkuliahan dilihat dari kelulusan setiap mata kuliah yang diambil, sehingga penilaian dilakukan oleh dosen pengampu masing-masing mata kuliah. Adapun acuan dalam penilaian untuk setiap mata
+       h1=2.1.7 DIVISI WAKIL REKTOR / 2.1.7 DIVISI
+  [9] rank 9  Kuliah Kerja Nyata (KKN) adalah mata kuliah dengan bobot 2 SKS, di mana mahasiswa berperan aktif secara langsung di masyarakat dalam durasi waktu yang telah ditetapkan. Mahasiswa melaksanakan kegiatan
+       h1=2.3.1 LEARNING MODEL
+
+Query 2: "alih jenjang D3 S1 SCP MBKM masa studi minimal tahun"
+  Retrieved 10 docs:
+  [0] rank 0 <<<2TAHUN ALIH>>>  **PINDAH PROGRAM STUDI, ALIH JENJANG, DAN MAHASISWA PINDAHAN**  
+### 2.5.1 PINDAH PROGRAM STUDI | 2.5.1 CHANGE STUDY PROGRAM  
+Mahasiswa Universitas Nusa Putra memiliki kesempatan untuk berpindah prog
+       h1=2.3.1 LEARNING MODEL
+  [1] rank 1 <<<SCP>>>  Merdeka Belajar Kampus Merdeka (MBKM) Mandiri atau Study Completion Program (SCP) di Universitas Nusa Putra adalah inisiatif pendidikan yang dirancang untuk memberikan kebebasan dan fleksibilitas kepa
+       h1=4.5.1 MBKM MANDIRI - STUDY COMPLETION PR
+  [2] rank 2 <<<KONV SCP>>>  Jalur Pertukaran Pelajar atau Student Exchange merupakan program dimana mahasiswa mengikuti perkuliahan di Perguruan Tinggi Lain. Mahasiswa dapat mengambil Mata Kuliah yang sesuai dengan Program Studi
+       h1=2.7.2.3 SCP-STUDENT EXCHANGE TRACK
+  [3] rank 3 <<<SCP>>>  Merdeka Belajar Kampus Merdeka (MBKM) Mandiri atau Study Completion Program (SCP) di Universitas Nusa Putra adalah inisiatif pendidikan yang dirancang untuk  
+Independent Learning Independent Campus (
+       h1=PERATURAN BAGI MAHASISWA ASING
+  [4] rank 4 <<<2TAHUN>>>  Untuk jenjang Sarjana (S1), masa studi ideal adalah 4 tahun atau 8 semester. Dalam rentang waktu ini, mahasiswa diharapkan dapat mengikuti perkuliahan dengan beban studi yang seimbang, terlibat dalam 
+       h1=2.3.1 LEARNING MODEL
+  [5] rank 5 <<<SCP>>>  ### 2.9.1.2 BIMBINGAN PKL/PPL, KKN, DAN MBKM/SCP | 2.9.1.2 guidance for PKL/PPL, KKN, and MBKM/SCP  
+Pada Mata Kuliah PKL/PPL, KKN, dan MBKM/SCP mahasiswa diwajibkan untuk melakukan kegiatan bimbingan
+       h1=2.9 COMPLETION OF STUDY PENYELESAIAN STU
+  [6] rank 6 <<<KONV SCP>>>  * Riset Internasional adalah kegiatan riset secara berkelompok/grup riset (1-3 mahasiswa dalam satu penelitian) yang mengangkat objek penelitian yang dapat diangkat ke tingkat internasional.  
+* Inter
+       h1=MATA KULIAH PILIHAN
+  [7] rank 7  However, Nusa Putra University also provides opportunities for students who want to complete their studies faster. The Bachelor’s program can be completed in a minimum of 3.5 years or 7 semesters, pro
+       h1=2.3.1 LEARNING MODEL
+  [8] rank 8 <<<SCP>>>  MBKM NPU - Study Completion Program (SCP) merupakan program MBKM yang diselenggarakan secara mandiri oleh Universitas Nusa Putra. Berdasarkan 9 bidang MBKM, Universitas Nusa Putra saat ini memiliki 3 
+       h1=MATA KULIAH PILIHAN
+  [9] rank 9 <<<2TAHUN KONV>>>  ### 2.5.1 MAHASISWA PINDAHAN | 2.5.1 TRANSFER STUDENT  
+Mahasiswa pindahan dari universitas lain dapat melanjutkan studi mereka di Universitas Nusa Putra melalui proses konversi mata kuliah yang diaku
+       h1=2.3.1 LEARNING MODEL
+
+Query 3: "konversi SKS maksimal 30"
+  Retrieved 10 docs:
+  [0] rank 0  IPS > 3,50 dapat mengambil maksimal 24 sks | IPS > 3.50 can take a maximum of 24 credits  
+### 2.2.6.2 SISTEM PAKET MATA KULIAH | 2.2.6.2 COURSE PACKAGE SYSTEM  
+Sistem Mata kuliah yang diambil setiap
+       h1=2.1.7 DIVISI WAKIL REKTOR / 2.1.7 DIVISI
+  [1] rank 1  Mahasiswa dinyatakan lulus apabila sudah menempuh kelulusan semua mata kuliah dan melaksanakan sidang final project (Skripsi/Tesis/Tugas Akhir). Untuk Program Sarjana minimal Jumlah SKS yang ditempuh 
+       h1=2.11 GRADUATION KELULUSAN
+  [2] rank 2  Kartu Hasil Studi (KHS) Merupakan nilai mata kuliah setiap semester yang telah ditempuh oleh mahasiswa. KHS ini merupakan bukti nilai hasil perkuliahan dimana mahasiswa dapat memperoleh Indeks Prestas
+       h1=2.2.8 PERBAIKAN NILAI | 2.2.8 VALUE IMPR
+  [3] rank 3  Penliaian perkuliahan dilihat dari kelulusan setiap mata kuliah yang diambil, sehingga penilaian dilakukan oleh dosen pengampu masing-masing mata kuliah. Adapun acuan dalam penilaian untuk setiap mata
+       h1=2.1.7 DIVISI WAKIL REKTOR / 2.1.7 DIVISI
+  [4] rank 4 <<<KONV SCP>>>  Jalur Pertukaran Pelajar atau Student Exchange merupakan program dimana mahasiswa mengikuti perkuliahan di Perguruan Tinggi Lain. Mahasiswa dapat mengambil Mata Kuliah yang sesuai dengan Program Studi
+       h1=2.7.2.3 SCP-STUDENT EXCHANGE TRACK
+  [5] rank 5  Kuliah Kerja Nyata (KKN) adalah mata kuliah dengan bobot 2 SKS, di mana mahasiswa berperan aktif secara langsung di masyarakat dalam durasi waktu yang telah ditetapkan. Mahasiswa melaksanakan kegiatan
+       h1=2.3.1 LEARNING MODEL
+  [6] rank 6 <<<KONV SCP>>>  * Internship Nasional adalah kegiatan magang di perusahaan/ industri dalam negeri yang telah memiliki kerjasama atau tervalidasi oleh Carrier Service Unit (CSU) Universitas Nusa Putra.
+* National Inte
+       h1=2.7.2.2 SCP-INTERNSHIP TRACK
+  [7] rank 7  STUDENT COUNSELING SERVICES
+       h1=CHAPTER V
+  [8] rank 8 <<<SCP>>>  Merdeka Belajar Kampus Merdeka (MBKM) Mandiri atau Study Completion Program (SCP) di Universitas Nusa Putra adalah inisiatif pendidikan yang dirancang untuk  
+Independent Learning Independent Campus (
+       h1=PERATURAN BAGI MAHASISWA ASING
+  [9] rank 9 <<<KONV SCP>>>  * Riset Nasional adalah kegiatan riset mandiri (satu mahasiswa per penelitian) yang mengangkat objek penelitian dalam skala lokal atau nasional.  
+* National Research is an independent research activi
+       h1=MATA KULIAH PILIHAN
+
+=== DONE ===
