@@ -56,11 +56,13 @@ def test_system_prompt_defined():
     assert len(SYSTEM_PROMPT) > 50
 
 
-def test_rewrite_prompt_includes_previous_queries():
-    """Test that REWRITE_PROMPT includes previous_queries placeholder."""
+def test_rewrite_prompt_includes_placeholders():
+    """Test that REWRITE_PROMPT includes required placeholders."""
     from src.agentic_rag import REWRITE_PROMPT
     assert "{previous_queries}" in REWRITE_PROMPT
     assert "Previous search queries" in REWRITE_PROMPT
+    assert "{unanswered_info}" in REWRITE_PROMPT
+    assert "Unanswered sub-questions" in REWRITE_PROMPT
 
 
 def test_grade_prompt_checks_for_answer():

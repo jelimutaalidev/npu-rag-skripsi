@@ -13,9 +13,8 @@ CHUNKING_CONFIG = {
     "headers_to_split_on": [
         ("#", "Header 1"),
         ("##", "Header 2"),
-        ("###", "Header 3"),
     ],
-    "chunk_size": 1000,
+    "chunk_size": 2000,
     "chunk_overlap": 200,
 }
 
