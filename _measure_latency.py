@@ -68,3 +68,27 @@ def load_state(path=O_LATENCY_STATE) -> set:
 
 def save_state(done_idxs: set, path=O_LATENCY_STATE) -> None:
     atomic_write({"done_idxs": sorted(done_idxs)}, path)
+
+
+def measure_call(fn, *args, label="", **kwargs):
+    """Call fn, timing it. Retries transient errors with the timer reset.
+
+    Returns (seconds, retries, result, error). On success error is None and
+    seconds is the pure execution time of the successful call (monotonic).
+    After MAX_RETRIES exhausted: seconds=None, result=None, error=str(last).
+    """
+    last_err = None
+    for attempt in range(1, MAX_RETRIES + 1):
+        try:
+            t0 = time.perf_counter()
+            result = fn(*args, **kwargs)
+            seconds = time.perf_counter() - t0
+            return seconds, attempt - 1, result, None
+        except Exception as e:
+            last_err = e
+            if not _is_transient(e):
+                raise
+            wait = _retry_wait(str(e), attempt)
+            console.print(f"    retry {attempt}/{MAX_RETRIES} [{label}] after {wait:.0f}s")
+            time.sleep(wait)
+    return None, MAX_RETRIES, None, str(last_err)

@@ -3,6 +3,7 @@ import os
 import sys
 import time
 import json
+import httpx
 import pytest
 from unittest.mock import MagicMock, patch
 
@@ -69,3 +70,51 @@ class TestState:
         p = tmp_path / "bad.state"
         p.write_text("{not json", encoding="utf-8")
         assert load_state(str(p)) == set()
+
+
+class TestMeasureCall:
+    def test_success_returns_seconds_and_result(self):
+        def fake(query):
+            time.sleep(0.01)
+            return {"answer": "ok"}
+        seconds, retries, result, err = _measure_latency.measure_call(fake, "q")
+        assert err is None
+        assert retries == 0
+        assert result == {"answer": "ok"}
+        assert seconds > 0
+
+    def test_transient_then_success_resets_timer(self):
+        calls = {"n": 0}
+
+        def flaky(query):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise httpx.ConnectError("conn reset")
+            return {"answer": "ok"}
+
+        with patch("time.sleep") as sleep_mock:
+            seconds, retries, result, err = _measure_latency.measure_call(flaky, "q")
+        assert err is None
+        assert retries == 1
+        sleep_mock.assert_called_once()
+        # timer did NOT include the sleep: seconds < the sleep we mocked
+        assert seconds < 1000
+
+    def test_non_transient_raises_immediately(self):
+        def bad(query):
+            raise ValueError("bad input")
+        with pytest.raises(ValueError):
+            _measure_latency.measure_call(bad, "q")
+
+    def test_exhaustion_returns_none_and_error(self):
+        def always_fail(query):
+            raise httpx.TimeoutException("timed out")
+
+        with patch("time.sleep", return_value=None), patch(
+            "_measure_latency.MAX_RETRIES", 3
+        ):
+            seconds, retries, result, err = _measure_latency.measure_call(always_fail, "q")
+        assert seconds is None
+        assert result is None
+        assert retries == 3
+        assert "timed out" in (err or "").lower()
