@@ -32,6 +32,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 from dotenv import load_dotenv
 load_dotenv(os.path.join(_SCRIPT_DIR, ".env"))
 
+from langchain_groq import ChatGroq
 from _full_eval_final import atomic_write, safe_load, check_complete, MAX_RETRIES
 from src.evaluate import load_eval_dataset, setup_pipeline_components
 from src.conventional_rag import conventional_rag
@@ -39,6 +40,20 @@ from src.agentic_rag import build_agentic_rag
 
 O_LATENCY = "data/results/latency_results.json"
 O_LATENCY_STATE = "data/results/latency_results.state"
+
+LLM_MODEL = "openai/gpt-oss-120b"
+
+
+def _build_unthrottled_llm(model=LLM_MODEL):
+    """Unthrottled ChatGroq for pure-execution latency runs.
+
+    setup_pipeline_components() wraps the LLM in an InMemoryRateLimiter
+    (30 req/min). That shared bucket would block llm.invoke INSIDE the timed
+    window once drained, inflating agentic seconds and bleeding into the next
+    idx's baseline. The retry/backoff in measure_call is the rate-limit safety
+    net, and its sleep is excluded from timing, so no throttling is needed here.
+    """
+    return ChatGroq(model=model, temperature=0)
 
 
 def _is_transient(exc: Exception) -> bool:
@@ -152,6 +167,7 @@ def _write_output(results, done, o_latency, o_state):
             "timestamp": datetime.now().isoformat(),
             "retriever_k": 3,
             "llm": "openai/gpt-oss-120b",
+            "rate_limited": False,
             "runs_per_idx": 1,
             "dataset": "data/eval/eval_questions.jsonl (9 questions)",
         },
@@ -250,7 +266,8 @@ def main():
         return [], done
 
     console.print("[bold cyan]Setting up components...[/]")
-    llm, retriever, _ = setup_pipeline_components()
+    _, retriever, _ = setup_pipeline_components()
+    llm = _build_unthrottled_llm()
     agent_fn = build_agentic_rag(retriever, llm)
 
     results, done = measure_all(

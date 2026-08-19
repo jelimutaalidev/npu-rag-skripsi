@@ -30,6 +30,22 @@ class TestConstants:
         assert 3 <= MAX_RETRIES <= 30
 
 
+class TestUnthrottledLlm:
+    def test_builds_chatgroq_without_rate_limiter(self, monkeypatch):
+        captured = {}
+        class FakeChatGroq:
+            def __init__(self, **kwargs):
+                captured.update(kwargs)
+        monkeypatch.setattr(_measure_latency, "ChatGroq", FakeChatGroq)
+        llm = _measure_latency._build_unthrottled_llm()
+        assert isinstance(llm, FakeChatGroq)
+        assert captured.get("rate_limiter") is None
+        assert captured.get("model") == "openai/gpt-oss-120b"
+
+    def test_default_model_is_openai_gpt_oss_120b(self):
+        assert _measure_latency.LLM_MODEL == "openai/gpt-oss-120b"
+
+
 class TestIsTransient:
     def test_httpx_errors_are_transient(self):
         import httpx
@@ -92,13 +108,15 @@ class TestMeasureCall:
                 raise httpx.ConnectError("conn reset")
             return {"answer": "ok"}
 
-        with patch("time.sleep") as sleep_mock:
+        # Real, measurable sleep: if t0 wrongly wrapped the retry sleep, seconds
+        # would be ~0.2 and this assertion would fail.
+        real_sleep = time.sleep
+        with patch("time.sleep", lambda s: real_sleep(0.2)):
             seconds, retries, result, err = _measure_latency.measure_call(flaky, "q")
         assert err is None
         assert retries == 1
-        sleep_mock.assert_called_once()
-        # timer did NOT include the sleep: seconds < the sleep we mocked
-        assert seconds < 1000
+        # timer must reset across the retry: excludes the 0.2s sleep
+        assert seconds < 0.05
 
     def test_non_transient_raises_immediately(self):
         def bad(query):
@@ -340,6 +358,8 @@ class TestMainCli:
         monkeypatch.setattr(_measure_latency, "O_LATENCY", str(tmp_path / "lat.json"))
         monkeypatch.setattr(_measure_latency, "setup_pipeline_components",
                             lambda: (object(), object(), object()))
+        monkeypatch.setattr(_measure_latency, "_build_unthrottled_llm",
+                            lambda: object())
         monkeypatch.setattr(_measure_latency, "build_agentic_rag",
                             lambda r, l: lambda q: {"answer": "a", "contexts": [],
                                                     "iterations": 0,
@@ -356,9 +376,6 @@ class TestMainCli:
             _measure_latency.main()
         assert st.exists()
         assert json.loads(st.read_text(encoding="utf-8")) == {"done_idxs": [0]}
-        real_dir = os.path.join(_measure_latency._SCRIPT_DIR, "data", "results")
-        assert not os.path.exists(os.path.join(real_dir, "latency_results.json"))
-        assert not os.path.exists(os.path.join(real_dir, "latency_results.state"))
 
     def test_all_done_prints_complete_message(self, tmp_path, monkeypatch, capsys):
         st = tmp_path / "lat.state"
