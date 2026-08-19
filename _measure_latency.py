@@ -232,10 +232,6 @@ def main():
         os.remove(O_LATENCY_STATE)
         console.print("[dim]State cleared.[/]")
 
-    console.print("[bold cyan]Setting up components...[/]")
-    llm, retriever, _ = setup_pipeline_components()
-    agent_fn = build_agentic_rag(retriever, llm)
-
     questions = load_eval_dataset()
     idx_filter = set(args.idx) if args.idx is not None else None
     if idx_filter is not None:
@@ -246,6 +242,17 @@ def main():
         idx_filter = idx_filter & valid
 
     done_init = set() if args.reset else None
+    done = done_init if done_init is not None else load_state(O_LATENCY_STATE)
+    pending = [i for i in range(len(questions))
+               if (idx_filter is None or i in idx_filter) and i not in done]
+    if not pending:
+        console.print("[bold]Semua idx sudah lengkap — tidak ada yang perlu diukur.[/]")
+        return [], done
+
+    console.print("[bold cyan]Setting up components...[/]")
+    llm, retriever, _ = setup_pipeline_components()
+    agent_fn = build_agentic_rag(retriever, llm)
+
     results, done = measure_all(
         questions, llm, retriever, agent_fn,
         idx_filter=idx_filter, done_idxs=done_init,

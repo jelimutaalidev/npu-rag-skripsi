@@ -365,14 +365,14 @@ class TestMainCli:
         st.write_text('{"done_idxs": [0]}', encoding="utf-8")
         monkeypatch.setattr(_measure_latency, "O_LATENCY_STATE", str(st))
         monkeypatch.setattr(_measure_latency, "O_LATENCY", str(tmp_path / "lat.json"))
-        monkeypatch.setattr(_measure_latency, "setup_pipeline_components",
-                            lambda: (object(), object(), object()))
-        monkeypatch.setattr(_measure_latency, "build_agentic_rag",
-                            lambda r, l: lambda q: {"answer": "a", "contexts": [],
-                                                    "iterations": 0,
-                                                    "previous_queries": [],
-                                                    "sub_questions": [],
-                                                    "sub_answers": []})
+        setup = MagicMock(return_value=(object(), object(), object()))
+        build = MagicMock(return_value=lambda q: {"answer": "a", "contexts": [],
+                                                  "iterations": 0,
+                                                  "previous_queries": [],
+                                                  "sub_questions": [],
+                                                  "sub_answers": []})
+        monkeypatch.setattr(_measure_latency, "setup_pipeline_components", setup)
+        monkeypatch.setattr(_measure_latency, "build_agentic_rag", build)
         monkeypatch.setattr(_measure_latency, "load_eval_dataset",
                             lambda: [{"question": "Q", "ground_truth": "GT"}])
         with patch("sys.argv", ["_measure_latency.py"]):
@@ -381,6 +381,48 @@ class TestMainCli:
         assert "Semua idx sudah lengkap" in out
         assert results == []
         assert done == {0}
+        setup.assert_not_called()
+        build.assert_not_called()
+
+    def test_all_done_with_prior_output_still_prints_message(self, tmp_path, monkeypatch, capsys):
+        st = tmp_path / "lat.state"
+        st.write_text('{"done_idxs": [0]}', encoding="utf-8")
+        lat = tmp_path / "lat.json"
+        lat.write_text(json.dumps({
+            "config": {"timestamp": "2026-08-19T00:00:00", "retriever_k": 3,
+                       "llm": "openai/gpt-oss-120b", "runs_per_idx": 1,
+                       "dataset": "data/eval/eval_questions.jsonl (9 questions)"},
+            "results": [{"idx": 0, "question": "Q", "ground_truth": "GT",
+                         "baseline": {"seconds": 3.0, "answer": "a", "retries": 0,
+                                      "contexts": [], "sources": [], "kw_missing": []},
+                         "agentic": {"seconds": 9.0, "answer": "b", "retries": 0,
+                                     "iterations": 1, "contexts": [], "sources": [],
+                                     "previous_queries": [], "sub_questions": [],
+                                     "sub_answers": [], "kw_missing": []}}],
+            "summary": {"baseline_avg_seconds": 3.0, "agentic_avg_seconds": 9.0,
+                        "ratio_agentic_vs_baseline": 3.0, "valid_count": 1,
+                        "failed_count": 0},
+        }), encoding="utf-8")
+        monkeypatch.setattr(_measure_latency, "O_LATENCY_STATE", str(st))
+        monkeypatch.setattr(_measure_latency, "O_LATENCY", str(lat))
+        setup = MagicMock(return_value=(object(), object(), object()))
+        build = MagicMock(return_value=lambda q: {"answer": "a", "contexts": [],
+                                                  "iterations": 0,
+                                                  "previous_queries": [],
+                                                  "sub_questions": [],
+                                                  "sub_answers": []})
+        monkeypatch.setattr(_measure_latency, "setup_pipeline_components", setup)
+        monkeypatch.setattr(_measure_latency, "build_agentic_rag", build)
+        monkeypatch.setattr(_measure_latency, "load_eval_dataset",
+                            lambda: [{"question": "Q", "ground_truth": "GT"}])
+        with patch("sys.argv", ["_measure_latency.py"]):
+            results, done = _measure_latency.main()
+        out = capsys.readouterr().out
+        assert "Semua idx sudah lengkap" in out
+        assert results == []
+        assert done == {0}
+        setup.assert_not_called()
+        build.assert_not_called()
 
     def test_out_of_range_idx_warns(self, tmp_path, monkeypatch, capsys):
         monkeypatch.setattr(_measure_latency, "O_LATENCY_STATE", str(tmp_path / "s.state"))
