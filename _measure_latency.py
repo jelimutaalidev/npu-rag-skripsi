@@ -144,3 +144,60 @@ def build_summary(results):
         "valid_count": valid,
         "failed_count": len(results) - valid,
     }
+
+
+def _write_output(results, done, o_latency, o_state):
+    payload = {
+        "config": {
+            "timestamp": datetime.now().isoformat(),
+            "retriever_k": 3,
+            "llm": "openai/gpt-oss-120b",
+            "runs_per_idx": 1,
+            "dataset": "data/eval/eval_questions.jsonl (9 questions)",
+        },
+        "results": results,
+        "summary": build_summary(results),
+    }
+    atomic_write(payload, o_latency)
+    save_state(done, o_state)
+
+
+def measure_all(questions, llm, retriever, agent_fn, idx_filter=None,
+                done_idxs=None, o_latency=O_LATENCY, o_state=O_LATENCY_STATE,
+                baseline_fn=None):
+    if baseline_fn is None:
+        baseline_fn = conventional_rag
+    done = set(done_idxs) if done_idxs is not None else load_state(o_state)
+    prior = safe_load(o_latency, default={}).get("results", [])
+    records = {r["idx"]: r for r in prior}
+
+    for idx, q in enumerate(questions):
+        if idx_filter is not None and idx not in idx_filter:
+            continue
+        if idx in done:
+            console.print(f"  [{idx}] SKIP (resume)")
+            continue
+
+        b_sec, b_ret, b_out, b_err = measure_call(
+            baseline_fn, q["question"], retriever, llm, label=f"baseline_{idx}")
+        if b_err is not None:
+            b_out = {"answer": f"[PIPELINE ERROR] {b_err}", "contexts": [], "sources": []}
+        baseline = build_baseline_record(idx, q, b_out, b_sec, b_ret)
+
+        a_sec, a_ret, a_out, a_err = measure_call(
+            agent_fn, q["question"], label=f"agentic_{idx}")
+        if a_err is not None:
+            a_out = {"answer": f"[PIPELINE ERROR] {a_err}", "contexts": [],
+                     "sources": [], "iterations": -1}
+        agentic = build_agentic_record(idx, q, a_out, a_sec, a_ret)
+
+        records[idx] = {"idx": idx, "question": q.get("question", ""),
+                        "baseline": baseline, "agentic": agentic}
+        if b_sec is not None and a_sec is not None:
+            done.add(idx)
+
+        results = [records[i] for i in sorted(records)]
+        _write_output(results, done, o_latency, o_state)
+
+    results = [records[i] for i in sorted(records)]
+    return results, done

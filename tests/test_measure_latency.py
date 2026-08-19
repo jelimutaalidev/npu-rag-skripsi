@@ -204,3 +204,114 @@ class TestBuildSummary:
         assert s["baseline_avg_seconds"] is None
         assert s["valid_count"] == 0
         assert s["failed_count"] == 0
+
+
+class TestWriteOutput:
+    def test_output_structure(self, tmp_path):
+        results = [{
+            "idx": 0,
+            "question": "Q",
+            "baseline": {"seconds": 3.0, "answer": "a"},
+            "agentic": {"seconds": 9.0, "answer": "b"},
+        }]
+        o_lat = str(tmp_path / "latency_results.json")
+        o_st = str(tmp_path / "latency_results.state")
+        _measure_latency._write_output(results, {0}, o_lat, o_st)
+        data = json.loads(tmp_path.joinpath("latency_results.json").read_text(encoding="utf-8"))
+        assert set(data.keys()) == {"config", "results", "summary"}
+        assert data["config"]["retriever_k"] == 3
+        assert data["results"][0]["idx"] == 0
+        assert data["summary"]["ratio_agentic_vs_baseline"] == 3.0
+        assert not tmp_path.joinpath("latency_results.json.tmp").exists()
+        assert json.loads(tmp_path.joinpath("latency_results.state").read_text(encoding="utf-8")) == {"done_idxs": [0]}
+
+
+class TestMeasureAll:
+    def _q(self):
+        return [{"question": f"Q{i}", "ground_truth": f"GT{i}"} for i in range(3)]
+
+    def _fake_baseline(self):
+        def fn(query, retriever, llm):
+            return {"answer": "jawaban", "contexts": ["c"], "sources": []}
+        return fn
+
+    def _fake_agentic(self):
+        def fn(query):
+            return {"answer": "jawaban", "contexts": ["c"], "iterations": 1,
+                    "previous_queries": ["q"], "sub_questions": [], "sub_answers": []}
+        return fn
+
+    def test_all_success(self, tmp_path):
+        o_lat = str(tmp_path / "lat.json")
+        o_st = str(tmp_path / "lat.state")
+        results, done = _measure_latency.measure_all(
+            self._q(), object(), object(), self._fake_agentic(),
+            baseline_fn=self._fake_baseline(), done_idxs=set(),
+            o_latency=o_lat, o_state=o_st,
+        )
+        assert len(results) == 3
+        assert done == {0, 1, 2}
+        assert all(r["baseline"]["seconds"] is not None for r in results)
+        assert all(r["agentic"]["seconds"] is not None for r in results)
+        data = json.loads(tmp_path.joinpath("lat.json").read_text(encoding="utf-8"))
+        assert data["summary"]["valid_count"] == 3
+
+    def test_resume_skips_done(self, tmp_path):
+        o_lat = str(tmp_path / "lat.json")
+        o_st = str(tmp_path / "lat.state")
+        called = []
+        def agentic(query):
+            called.append(query)
+            return {"answer": "a", "contexts": [], "iterations": 0,
+                    "previous_queries": [], "sub_questions": [], "sub_answers": []}
+        results, done = _measure_latency.measure_all(
+            self._q(), object(), object(), agentic,
+            baseline_fn=self._fake_baseline(), done_idxs={0, 1},
+            o_latency=o_lat, o_state=o_st,
+        )
+        # idx 0,1 skipped entirely; only idx 2 measured
+        assert called == ["Q2"]
+        assert len(results) == 1
+        assert done == {0, 1, 2}
+
+    def test_idx_filter(self, tmp_path):
+        o_lat = str(tmp_path / "lat.json")
+        o_st = str(tmp_path / "lat.state")
+        results, done = _measure_latency.measure_all(
+            self._q(), object(), object(), self._fake_agentic(),
+            baseline_fn=self._fake_baseline(), idx_filter={1},
+            done_idxs=set(), o_latency=o_lat, o_state=o_st,
+        )
+        assert len(results) == 1
+        assert results[0]["idx"] == 1
+        assert done == {1}
+
+    def test_failure_not_marked_done(self, tmp_path):
+        o_lat = str(tmp_path / "lat.json")
+        o_st = str(tmp_path / "lat.state")
+        def failing(query):
+            raise httpx.TimeoutException("timed out")
+        with patch("time.sleep", return_value=None), patch(
+            "_measure_latency.MAX_RETRIES", 2
+        ):
+            results, done = _measure_latency.measure_all(
+                self._q(), object(), object(), failing,
+                baseline_fn=self._fake_baseline(), done_idxs=set(),
+                o_latency=o_lat, o_state=o_st,
+            )
+        assert len(results) == 3
+        assert done == set()  # nothing marked done
+        assert results[0]["agentic"]["seconds"] is None
+        assert "PIPELINE ERROR" in results[0]["agentic"]["answer"]
+        data = json.loads(tmp_path.joinpath("lat.json").read_text(encoding="utf-8"))
+        assert data["summary"]["failed_count"] == 3
+
+    def test_does_not_touch_final_results(self, tmp_path, monkeypatch):
+        o_lat = str(tmp_path / "lat.json")
+        o_st = str(tmp_path / "lat.state")
+        results, _ = _measure_latency.measure_all(
+            self._q(), object(), object(), self._fake_agentic(),
+            baseline_fn=self._fake_baseline(), done_idxs=set(),
+            o_latency=o_lat, o_state=o_st,
+        )
+        assert not tmp_path.joinpath("results_FINAL.json").exists()
