@@ -510,10 +510,11 @@ git commit -m "feat: latency record builders and summary"
 - Consumes: `measure_call`, `build_baseline_record`, `build_agentic_record`, `build_summary`, `load_state`, `save_state`, `atomic_write`, `safe_load` (Tasks 1-3)
 - Produces:
   - `_write_output(results: list[dict], done: set, o_latency: str, o_state: str) -> None`
-  - `measure_all(questions, llm, retriever, agent_fn, idx_filter=None, done_idxs=None, o_latency=O_LATENCY, o_state=O_LATENCY_STATE) -> tuple[list[dict], set[int]]`
+  - `measure_all(questions, llm, retriever, agent_fn, idx_filter=None, done_idxs=None, o_latency=O_LATENCY, o_state=O_LATENCY_STATE, baseline_fn=None) -> tuple[list[dict], set[int]]`
 
 Semantics:
 - `done_idxs=None` → load from state file; `done_idxs=set()` → start fresh.
+- `baseline_fn=None` → resolve ke `conventional_rag` di dalam function (agar test bisa monkeypatch `_measure_latency.conventional_rag`).
 - idx di `done` di-skip (`SKIP (resume)`) tanpa panggilan API.
 - idx yang baseline ATAU agentic-nya gagal → record ditulis dengan `seconds: null` dan `answer: "[PIPELINE ERROR] ..."`, idx TIDAK ditandai done (resume mengulang).
 - idx yang baseline DAN agentic sukses → ditandai done + state disimpan.
@@ -640,7 +641,7 @@ Expected: FAIL — `AttributeError: ... has no attribute 'measure_all'`
 
 - [ ] **Step 3: Write minimal implementation**
 
-Catatan: `measure_all` dipanggil dengan `baseline_fn` sebagai parameter tambahan (di luar spec default) agar test bisa inject mock `conventional_rag`. Default `baseline_fn=conventional_rag`.
+Catatan: `measure_all` menerima `baseline_fn` (default `None`, resolve ke `conventional_rag` di dalam function) agar test bisa inject mock.
 
 ```python
 def _write_output(results, done, o_latency, o_state):
@@ -661,7 +662,9 @@ def _write_output(results, done, o_latency, o_state):
 
 def measure_all(questions, llm, retriever, agent_fn, idx_filter=None,
                 done_idxs=None, o_latency=O_LATENCY, o_state=O_LATENCY_STATE,
-                baseline_fn=conventional_rag):
+                baseline_fn=None):
+    if baseline_fn is None:
+        baseline_fn = conventional_rag
     done = set(done_idxs) if done_idxs is not None else load_state(o_state)
     records = {}
     prior = safe_load(o_latency, default={}).get("results", [])
@@ -763,6 +766,10 @@ class TestMainCli:
                                                     "sub_answers": []})
         monkeypatch.setattr(_measure_latency, "load_eval_dataset",
                             lambda: [{"question": "Q", "ground_truth": "GT"}])
+        monkeypatch.setattr(_measure_latency, "conventional_rag",
+                            lambda query, retriever, llm: {"answer": "a",
+                                                           "contexts": [],
+                                                           "sources": []})
         with patch("sys.argv", ["_measure_latency.py", "--reset"]):
             _measure_latency.main()
         assert not st.exists()
@@ -912,6 +919,14 @@ python _measure_latency.py --reset      # mulai dari nol
 
 ```bash
 git add ../../AGENTS.md
+git commit -m "docs: document latency measurement script in AGENTS.md"
+```
+
+Catatan: AGENTS.md berada di root repo (di luar worktree). Edit file di root
+`D:\Jeli\npu-rag-skripsi\AGENTS.md`, lalu commit dari main repo:
+```bash
+cd D:\Jeli\npu-rag-skripsi
+git add AGENTS.md
 git commit -m "docs: document latency measurement script in AGENTS.md"
 ```
 
