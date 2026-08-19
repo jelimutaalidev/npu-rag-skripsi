@@ -249,7 +249,11 @@ def main():
     results, done = measure_all(
         questions, llm, retriever, agent_fn,
         idx_filter=idx_filter, done_idxs=done_init,
+        o_latency=O_LATENCY, o_state=O_LATENCY_STATE,
     )
+    if not results:
+        console.print("[bold]Semua idx sudah lengkap — tidak ada yang perlu diukur.[/]")
+        return results, done
     _print_table(results)
     console.print(f"[dim]Saved to {O_LATENCY}[/]")
     return results, done

@@ -354,7 +354,33 @@ class TestMainCli:
                                                            "sources": []})
         with patch("sys.argv", ["_measure_latency.py", "--reset"]):
             _measure_latency.main()
-        assert not st.exists()
+        assert st.exists()
+        assert json.loads(st.read_text(encoding="utf-8")) == {"done_idxs": [0]}
+        real_dir = os.path.join(_measure_latency._SCRIPT_DIR, "data", "results")
+        assert not os.path.exists(os.path.join(real_dir, "latency_results.json"))
+        assert not os.path.exists(os.path.join(real_dir, "latency_results.state"))
+
+    def test_all_done_prints_complete_message(self, tmp_path, monkeypatch, capsys):
+        st = tmp_path / "lat.state"
+        st.write_text('{"done_idxs": [0]}', encoding="utf-8")
+        monkeypatch.setattr(_measure_latency, "O_LATENCY_STATE", str(st))
+        monkeypatch.setattr(_measure_latency, "O_LATENCY", str(tmp_path / "lat.json"))
+        monkeypatch.setattr(_measure_latency, "setup_pipeline_components",
+                            lambda: (object(), object(), object()))
+        monkeypatch.setattr(_measure_latency, "build_agentic_rag",
+                            lambda r, l: lambda q: {"answer": "a", "contexts": [],
+                                                    "iterations": 0,
+                                                    "previous_queries": [],
+                                                    "sub_questions": [],
+                                                    "sub_answers": []})
+        monkeypatch.setattr(_measure_latency, "load_eval_dataset",
+                            lambda: [{"question": "Q", "ground_truth": "GT"}])
+        with patch("sys.argv", ["_measure_latency.py"]):
+            results, done = _measure_latency.main()
+        out = capsys.readouterr().out
+        assert "Semua idx sudah lengkap" in out
+        assert results == []
+        assert done == {0}
 
     def test_out_of_range_idx_warns(self, tmp_path, monkeypatch, capsys):
         monkeypatch.setattr(_measure_latency, "O_LATENCY_STATE", str(tmp_path / "s.state"))
