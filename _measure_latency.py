@@ -187,6 +187,14 @@ def measure_all(questions, llm, retriever, agent_fn, idx_filter=None,
     prior = safe_load(o_latency, default={}).get("results", [])
     records = {r["idx"]: r for r in prior}
 
+    total = len([i for i in range(len(questions))
+                 if idx_filter is None or i in idx_filter])
+    measured = 0
+
+    def _q_snippet(q, width=55):
+        text = q.get("question", "")
+        return text[:width] + ("…" if len(text) > width else "")
+
     for idx, q in enumerate(questions):
         if idx_filter is not None and idx not in idx_filter:
             continue
@@ -194,17 +202,29 @@ def measure_all(questions, llm, retriever, agent_fn, idx_filter=None,
             console.print(f"  [{idx}] SKIP (resume)")
             continue
 
+        measured += 1
+        cat = q.get("category", "?")
+        console.print(f"\n[bold cyan][{measured}/{total}] idx {idx} ({cat})[/] {_q_snippet(q)}")
+
+        console.print(f"    [dim]baseline: retrieval + 1 LLM call...[/]")
         b_sec, b_ret, b_out, b_err = measure_call(
             baseline_fn, q["question"], retriever, llm, label=f"baseline_{idx}")
         if b_err is not None:
             b_out = {"answer": f"[PIPELINE ERROR] {b_err}", "contexts": [], "sources": []}
+            console.print(f"    baseline [red]ERROR[/] — {b_err[:90]}")
+        else:
+            console.print(f"    baseline [green]OK[/] {b_sec:.2f}s ({b_ret} retries)")
         baseline = build_baseline_record(idx, q, b_out, b_sec, b_ret)
 
+        console.print(f"    [dim]agentic: decompose → query → retrieve → grade → synthesize...[/]")
         a_sec, a_ret, a_out, a_err = measure_call(
             agent_fn, q["question"], label=f"agentic_{idx}")
         if a_err is not None:
             a_out = {"answer": f"[PIPELINE ERROR] {a_err}", "contexts": [],
                      "sources": [], "iterations": -1}
+            console.print(f"    agentic [red]ERROR[/] — {a_err[:90]}")
+        else:
+            console.print(f"    agentic [green]OK[/] {a_sec:.2f}s ({a_out.get('iterations', 0)} iters, {a_ret} retries)")
         agentic = build_agentic_record(idx, q, a_out, a_sec, a_ret)
 
         records[idx] = {"idx": idx, "question": q.get("question", ""),
@@ -214,6 +234,7 @@ def measure_all(questions, llm, retriever, agent_fn, idx_filter=None,
 
         results = [records[i] for i in sorted(records)]
         _write_output(results, done, o_latency, o_state)
+        console.print(f"    [dim]checkpoint saved ({len(done)}/{len(questions)} done)[/]")
 
     results = [records[i] for i in sorted(records)]
     return results, done
@@ -269,6 +290,7 @@ def main():
     _, retriever, _ = setup_pipeline_components()
     llm = _build_unthrottled_llm()
     agent_fn = build_agentic_rag(retriever, llm)
+    console.print(f"[dim]Measuring {len(pending)} idx: baseline (1x LLM) vs agentic (multi-step graph), {len(questions)} total[/]")
 
     results, done = measure_all(
         questions, llm, retriever, agent_fn,
@@ -279,7 +301,7 @@ def main():
         console.print("[bold]Semua idx sudah lengkap — tidak ada yang perlu diukur.[/]")
         return results, done
     _print_table(results)
-    console.print(f"[dim]Saved to {O_LATENCY}[/]")
+    console.print(f"[bold green]Selesai.[/] Hasil tersimpan di {O_LATENCY} ({len(done)}/{len(questions)} idx terukur)")
     return results, done
 
 
