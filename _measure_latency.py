@@ -201,3 +201,59 @@ def measure_all(questions, llm, retriever, agent_fn, idx_filter=None,
 
     results = [records[i] for i in sorted(records)]
     return results, done
+
+
+def _print_table(results):
+    table = Table(title="Latency Measurement (seconds)")
+    table.add_column("IDX", style="cyan")
+    table.add_column("Baseline (s)", justify="right")
+    table.add_column("Agentic (s)", justify="right")
+    table.add_column("Iters", justify="center")
+    for r in sorted(results, key=lambda x: x["idx"]):
+        b = r["baseline"]
+        a = r["agentic"]
+        b_s = "ERROR" if b.get("seconds") is None else f"{b['seconds']:.2f}"
+        a_s = "ERROR" if a.get("seconds") is None else f"{a['seconds']:.2f}"
+        iters = a.get("iterations", "-")
+        table.add_row(str(r["idx"]), b_s, a_s, str(iters))
+    console.print(table)
+    return table
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Measure latency baseline vs agentic")
+    parser.add_argument("--idx", type=int, nargs="*", default=None,
+                        help="Only measure these idx (default: all)")
+    parser.add_argument("--reset", action="store_true",
+                        help="Clear state file and start fresh")
+    args = parser.parse_args()
+
+    if args.reset and os.path.exists(O_LATENCY_STATE):
+        os.remove(O_LATENCY_STATE)
+        console.print("[dim]State cleared.[/]")
+
+    console.print("[bold cyan]Setting up components...[/]")
+    llm, retriever, _ = setup_pipeline_components()
+    agent_fn = build_agentic_rag(retriever, llm)
+
+    questions = load_eval_dataset()
+    idx_filter = set(args.idx) if args.idx is not None else None
+    if idx_filter is not None:
+        valid = set(range(len(questions)))
+        out_of_range = idx_filter - valid
+        if out_of_range:
+            console.print(f"[yellow]WARNING: ignoring out-of-range idx: {sorted(out_of_range)}[/]")
+        idx_filter = idx_filter & valid
+
+    done_init = set() if args.reset else None
+    results, done = measure_all(
+        questions, llm, retriever, agent_fn,
+        idx_filter=idx_filter, done_idxs=done_init,
+    )
+    _print_table(results)
+    console.print(f"[dim]Saved to {O_LATENCY}[/]")
+    return results, done
+
+
+if __name__ == "__main__":
+    main()

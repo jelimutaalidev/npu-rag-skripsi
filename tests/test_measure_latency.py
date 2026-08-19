@@ -315,3 +315,61 @@ class TestMeasureAll:
             o_latency=o_lat, o_state=o_st,
         )
         assert not tmp_path.joinpath("results_FINAL.json").exists()
+
+
+class TestPrintTable:
+    def test_builds_table_string(self, capsys):
+        results = [
+            {"idx": 0, "baseline": {"seconds": 3.0, "answer": "a"},
+             "agentic": {"seconds": 9.0, "answer": "b", "iterations": 1}},
+            {"idx": 1, "baseline": {"seconds": None, "answer": "[PIPELINE ERROR] x"},
+             "agentic": {"seconds": 5.0, "answer": "c", "iterations": 0}},
+        ]
+        _measure_latency._print_table(results)
+        out = capsys.readouterr().out
+        assert "3.0" in out
+        assert "9.0" in out
+        assert "ERROR" in out
+
+
+class TestMainCli:
+    def test_reset_removes_state(self, tmp_path, monkeypatch):
+        st = tmp_path / "lat.state"
+        st.write_text('{"done_idxs": [0]}', encoding="utf-8")
+        monkeypatch.setattr(_measure_latency, "O_LATENCY_STATE", str(st))
+        monkeypatch.setattr(_measure_latency, "O_LATENCY", str(tmp_path / "lat.json"))
+        monkeypatch.setattr(_measure_latency, "setup_pipeline_components",
+                            lambda: (object(), object(), object()))
+        monkeypatch.setattr(_measure_latency, "build_agentic_rag",
+                            lambda r, l: lambda q: {"answer": "a", "contexts": [],
+                                                    "iterations": 0,
+                                                    "previous_queries": [],
+                                                    "sub_questions": [],
+                                                    "sub_answers": []})
+        monkeypatch.setattr(_measure_latency, "load_eval_dataset",
+                            lambda: [{"question": "Q", "ground_truth": "GT"}])
+        monkeypatch.setattr(_measure_latency, "conventional_rag",
+                            lambda query, retriever, llm: {"answer": "a",
+                                                           "contexts": [],
+                                                           "sources": []})
+        with patch("sys.argv", ["_measure_latency.py", "--reset"]):
+            _measure_latency.main()
+        assert not st.exists()
+
+    def test_out_of_range_idx_warns(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setattr(_measure_latency, "O_LATENCY_STATE", str(tmp_path / "s.state"))
+        monkeypatch.setattr(_measure_latency, "O_LATENCY", str(tmp_path / "lat.json"))
+        monkeypatch.setattr(_measure_latency, "setup_pipeline_components",
+                            lambda: (object(), object(), object()))
+        monkeypatch.setattr(_measure_latency, "build_agentic_rag",
+                            lambda r, l: lambda q: {"answer": "a", "contexts": [],
+                                                    "iterations": 0,
+                                                    "previous_queries": [],
+                                                    "sub_questions": [],
+                                                    "sub_answers": []})
+        monkeypatch.setattr(_measure_latency, "load_eval_dataset",
+                            lambda: [{"question": "Q", "ground_truth": "GT"}])
+        with patch("sys.argv", ["_measure_latency.py", "--idx", "99"]):
+            _measure_latency.main()
+        out = capsys.readouterr().out
+        assert "out-of-range" in out.lower() or "99" in out
