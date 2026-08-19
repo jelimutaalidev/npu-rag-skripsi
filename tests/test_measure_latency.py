@@ -118,3 +118,89 @@ class TestMeasureCall:
         assert result is None
         assert retries == 3
         assert "timed out" in (err or "").lower()
+
+
+class TestRecordBuilders:
+    def test_baseline_record_full(self):
+        out = {"answer": "CDU adalah...", "contexts": ["ctx"], "sources": [{"header_1": "H1"}]}
+        rec = _measure_latency.build_baseline_record(0, {"question": "Q", "ground_truth": "GT"}, out, 3.2, 0)
+        assert rec["idx"] == 0
+        assert rec["seconds"] == 3.2
+        assert rec["retries"] == 0
+        assert rec["answer"] == "CDU adalah..."
+        assert rec["contexts"] == ["ctx"]
+        assert rec["sources"] == [{"header_1": "H1"}]
+        assert rec["kw_missing"] == []
+
+    def test_baseline_record_missing_keys_default(self):
+        rec = _measure_latency.build_baseline_record(1, {"question": "Q"}, {}, None, 3)
+        assert rec["answer"] == ""
+        assert rec["contexts"] == []
+        assert rec["sources"] == []
+        assert rec["seconds"] is None
+
+    def test_agentic_record_full(self):
+        out = {
+            "answer": "2 tahun", "contexts": ["c"], "sources": [],
+            "iterations": 2, "previous_queries": ["q1"], "sub_questions": ["s"],
+            "sub_answers": [{"q": "s"}],
+        }
+        rec = _measure_latency.build_agentic_record(7, {"question": "Q", "ground_truth": "GT"}, out, 12.8, 1)
+        assert rec["iterations"] == 2
+        assert rec["previous_queries"] == ["q1"]
+        assert rec["sub_questions"] == ["s"]
+        assert rec["sub_answers"] == [{"q": "s"}]
+        assert rec["seconds"] == 12.8
+
+    def test_agentic_record_missing_keys_default(self):
+        rec = _measure_latency.build_agentic_record(7, {"question": "Q"}, {}, None, 0)
+        assert rec["iterations"] == 0
+        assert rec["previous_queries"] == []
+        assert rec["sub_questions"] == []
+        assert rec["sub_answers"] == []
+
+
+class TestBuildSummary:
+    def _result(self, b_sec, a_sec):
+        return {
+            "idx": 0,
+            "baseline": {"seconds": b_sec, "answer": "x"},
+            "agentic": {"seconds": a_sec, "answer": "x"},
+        }
+
+    def test_summary_with_all_valid(self):
+        results = [
+            self._result(2.0, 8.0),
+            self._result(4.0, 16.0),
+        ]
+        s = _measure_latency.build_summary(results)
+        assert s["baseline_avg_seconds"] == 3.0
+        assert s["agentic_avg_seconds"] == 12.0
+        assert s["ratio_agentic_vs_baseline"] == 4.0
+        assert s["valid_count"] == 2
+        assert s["failed_count"] == 0
+
+    def test_summary_ignores_nulls(self):
+        results = [
+            self._result(2.0, None),
+            self._result(4.0, 8.0),
+        ]
+        s = _measure_latency.build_summary(results)
+        assert s["agentic_avg_seconds"] == 8.0
+        assert s["baseline_avg_seconds"] == 3.0
+        assert s["valid_count"] == 1
+        assert s["failed_count"] == 1
+
+    def test_summary_all_null(self):
+        s = _measure_latency.build_summary([self._result(None, None)])
+        assert s["baseline_avg_seconds"] is None
+        assert s["agentic_avg_seconds"] is None
+        assert s["ratio_agentic_vs_baseline"] is None
+        assert s["valid_count"] == 0
+        assert s["failed_count"] == 1
+
+    def test_summary_empty(self):
+        s = _measure_latency.build_summary([])
+        assert s["baseline_avg_seconds"] is None
+        assert s["valid_count"] == 0
+        assert s["failed_count"] == 0

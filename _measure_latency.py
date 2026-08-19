@@ -92,3 +92,55 @@ def measure_call(fn, *args, label="", **kwargs):
             console.print(f"    retry {attempt}/{MAX_RETRIES} [{label}] after {wait:.0f}s")
             time.sleep(wait)
     return None, MAX_RETRIES, None, str(last_err)
+
+
+def build_baseline_record(idx, q, out, seconds, retries):
+    return {
+        "idx": idx,
+        "question": q.get("question", ""),
+        "ground_truth": q.get("ground_truth", ""),
+        "seconds": seconds,
+        "retries": retries,
+        "answer": out.get("answer", ""),
+        "contexts": out.get("contexts", []),
+        "sources": out.get("sources", []),
+        "kw_missing": check_complete(idx, out.get("answer", "")),
+    }
+
+
+def build_agentic_record(idx, q, out, seconds, retries):
+    return {
+        "idx": idx,
+        "question": q.get("question", ""),
+        "ground_truth": q.get("ground_truth", ""),
+        "seconds": seconds,
+        "retries": retries,
+        "iterations": out.get("iterations", 0),
+        "answer": out.get("answer", ""),
+        "contexts": out.get("contexts", []),
+        "sources": out.get("sources", []),
+        "previous_queries": out.get("previous_queries", []),
+        "sub_questions": out.get("sub_questions", []),
+        "sub_answers": out.get("sub_answers", []),
+        "kw_missing": check_complete(idx, out.get("answer", "")),
+    }
+
+
+def build_summary(results):
+    bl = [r["baseline"]["seconds"] for r in results
+          if r["baseline"].get("seconds") is not None]
+    ag = [r["agentic"]["seconds"] for r in results
+          if r["agentic"].get("seconds") is not None]
+    valid = sum(1 for r in results
+                if r["baseline"].get("seconds") is not None
+                and r["agentic"].get("seconds") is not None)
+    avg_bl = round(sum(bl) / len(bl), 4) if bl else None
+    avg_ag = round(sum(ag) / len(ag), 4) if ag else None
+    ratio = round(avg_ag / avg_bl, 2) if (avg_bl and avg_ag) else None
+    return {
+        "baseline_avg_seconds": avg_bl,
+        "agentic_avg_seconds": avg_ag,
+        "ratio_agentic_vs_baseline": ratio,
+        "valid_count": valid,
+        "failed_count": len(results) - valid,
+    }
