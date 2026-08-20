@@ -68,7 +68,9 @@ Komponen inti:
 
 ### Heading (headings.py) — prioritas keputusan
 
-1. **Style Docling** dulu: level = level heading di markdown export (`#`..`######`).
+1. **Style Docling** dulu: level = `SectionHeaderItem.level` pada `doc.texts`
+   (docling 2.120.3; markdown export memakai level+1 marker, jadi render heading
+   sebagai `#`*level agar BAB → `#`, sub-bab → `##`, sub-sub-bab → `###`).
 2. **Fallback pola teks** — dua kasus:
    - *Demote*: baris ber-style heading tapi tidak cocok pola BAB/nomor-bagian →
      diturunkan ke `body` (menyembuhkan bug BAB IV: body text ke-styling Heading 1).
@@ -128,7 +130,17 @@ tabel: 6
 }
 ```
 
-- `json/<bab>.json` = full Docling `export_to_dict()` per BAB (arsip metadata masa depan).
+- `json/docling_full.json` = satu file full Docling `export_to_dict()` (arsip
+  metadata masa depan; per-BAB slicing refs seperti `#/texts/0` rapuh, jadi
+  disimpan utuh satu file — traceability per-BAB sudah dicakup manifest.json).
+
+### Ekstraksi Gambar (temuan API docling 2.120.3)
+
+- Markdown export DOCX menaruh placeholder `<!-- image -->`; data gambar ada di
+  `export_to_dict().pictures[i].image.uri` sebagai **base64 data URI**
+  (`data:image/png;base64,...`).
+- `images.py` decode base64 → `skripsi-md/images/gambar-<bab>-<n>.<ext>` lalu ganti
+  placeholder dengan `![caption](images/gambar-<bab>-<n>.<ext>)`.
 
 ### Idempotensi
 
