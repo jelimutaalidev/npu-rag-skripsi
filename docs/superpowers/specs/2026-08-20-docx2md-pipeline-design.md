@@ -73,7 +73,11 @@ Komponen inti:
    - *Demote*: baris ber-style heading tapi tidak cocok pola BAB/nomor-bagian →
      diturunkan ke `body` (menyembuhkan bug BAB IV: body text ke-styling Heading 1).
    - *Promote*: baris body yang cocok pola `^BAB [IVXLCDM]+` (→ H1) atau
-     `^\d+\.\d+(\.\d+)?\s` (→ H2/H3) → dinaikkan jadi heading.
+     `^\d+\.\d+(\.\d+)?\s` (→ H2/H3) → dinaikkan jadi heading. Guard anti
+     false-positive: panjang baris < 100 karakter, tidak diakhiri tanda baca
+     (`.`, `,`, `;`, `:`), dan tidak diawali digit tunggal diikuti spasi
+     (mis. "2024", "5 bab") — menekan baris body berawalan angka agar tidak
+     salah promote.
 3. Setiap keputusan fallback dicatat: `promote/demote + pola + line#` → daftar warning.
 
 ### Chunking (split.py)
