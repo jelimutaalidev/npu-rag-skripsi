@@ -199,8 +199,12 @@ def render_trace_stream(
                     trace_placeholder.markdown(timeline_md)
 
             elif event_type == "token":
+                # Only accumulate tokens from synthesize_answer — other nodes
+                # (decompose, grade, rewrite) also produce LLM output that
+                # should NOT appear in the final answer display.
                 content: str = event.get("content", "")
-                if content:
+                node: str = event.get("node", "")
+                if content and node == "synthesize_answer":
                     answer_chunks.append(content)
                     current_text: str = "".join(answer_chunks)
                     # Show a trailing cursor indicator while streaming

@@ -106,6 +106,8 @@ class AgentState(MessagesState):
     sub_questions: list[str]
     sub_answers: list[dict]
     _grade: str
+    raw_chunks: list[dict]
+    routing_log: list[dict]
 
 
 def build_agentic_rag(retriever, llm) -> Callable:
@@ -135,14 +137,22 @@ def build_agentic_rag(retriever, llm) -> Callable:
     """
 
     _last_retrieval_metadata: list[dict] = []
+    _last_raw_chunks: list[dict] = []
 
     @tool
     def search_handbook(query: str) -> str:
         """Search the NPU academic handbook for information."""
         docs = retriever.invoke(query)
         _last_retrieval_metadata.clear()
+        _last_raw_chunks.clear()
         for doc in docs:
             _last_retrieval_metadata.append({
+                "header_1": doc.metadata.get("Header 1"),
+                "header_2": doc.metadata.get("Header 2"),
+                "header_3": doc.metadata.get("Header 3"),
+            })
+            _last_raw_chunks.append({
+                "content": doc.page_content,
                 "header_1": doc.metadata.get("Header 1"),
                 "header_2": doc.metadata.get("Header 2"),
                 "header_3": doc.metadata.get("Header 3"),
@@ -174,13 +184,15 @@ def build_agentic_rag(retriever, llm) -> Callable:
         return {"messages": [response]}
 
     def collect_contexts(state: AgentState):
-        """Extract tool output from ToolMessage and accumulate contexts + sources."""
+        """Extract tool output from ToolMessage and accumulate contexts + sources + raw_chunks."""
         tool_result = state["messages"][-1]
         contexts = list(state.get("contexts", []))
         sources = list(state.get("sources", []))
+        raw_chunks = list(state.get("raw_chunks", []))
         if hasattr(tool_result, "content") and tool_result.content:
             contexts.append(tool_result.content)
             sources.extend(_last_retrieval_metadata)
+            raw_chunks.extend(_last_raw_chunks)
 
         # Track the search query that was used
         previous_queries = list(state.get("previous_queries", []))
@@ -193,17 +205,17 @@ def build_agentic_rag(retriever, llm) -> Callable:
                             previous_queries.append(query)
                 break
 
-        return {"contexts": contexts, "sources": sources, "previous_queries": previous_queries}
+        return {"contexts": contexts, "sources": sources, "previous_queries": previous_queries, "raw_chunks": raw_chunks}
 
-    def grade_sub_questions(state: AgentState) -> Literal["synthesize_answer", "rewrite_query"]:
+    def grade_sub_questions(state: AgentState):
         """Grade whether retrieved context answers each sub-question independently.
 
-        For single questions: binary yes/no (backward compatible).
-        For multi-part questions: per sub-question evaluation. If at least one sub-question
-        is answered, route to synthesize_answer for partial answer. Otherwise, rewrite.
+        Returns state update dict with sub_answers (incl. reasoning) and _grade
+        routing key. A separate route_on_grade function reads _grade.
         """
         sub_qs = state.get("sub_questions", [])
         all_context = "\n\n".join(state.get("contexts", []))
+        routing_log = list(state.get("routing_log", []))
 
         if not sub_qs:
             prompt = GRADE_SUB_PROMPT.format(
@@ -211,23 +223,51 @@ def build_agentic_rag(retriever, llm) -> Callable:
                 context=all_context,
             )
             response = llm.invoke([{"role": "user", "content": prompt}])
-            is_yes = "ya" in response.content.strip().lower()
-            return "synthesize_answer" if is_yes else "rewrite_query"
+            content = response.content.strip()
+            is_yes = "ya" in content.lower()
+            target = "synthesize_answer" if is_yes else "rewrite_query"
+            routing_log.append({
+                "from": "grade_sub_questions",
+                "to": target,
+                "reason": "YA" if is_yes else "TIDAK — informasi tidak ditemukan",
+                "iteration": state.get("iteration", 0),
+            })
+            return {
+                "sub_answers": [{"sub_q": state["messages"][0].content, "found": is_yes, "reasoning": content}],
+                "_grade": target,
+                "routing_log": routing_log,
+            }
 
         results = []
         found_any = False
         for sq in sub_qs:
             prompt = GRADE_SUB_PROMPT.format(sub_question=sq, context=all_context)
             response = llm.invoke([{"role": "user", "content": prompt}])
-            found = "ya" in response.content.strip().lower()
-            results.append({"sub_q": sq, "found": found})
+            content = response.content.strip()
+            found = "ya" in content.lower()
+            results.append({"sub_q": sq, "found": found, "reasoning": content})
             if found:
                 found_any = True
 
-        state["sub_answers"] = results
-        if found_any:
-            return "synthesize_answer"
-        return "rewrite_query"
+        target = "synthesize_answer" if found_any else "rewrite_query"
+        found_count = sum(1 for r in results if r["found"])
+        total_count = len(results)
+        routing_log.append({
+            "from": "grade_sub_questions",
+            "to": target,
+            "reason": f"Sub-questions found: {found_count}/{total_count}",
+            "iteration": state.get("iteration", 0),
+        })
+
+        return {
+            "sub_answers": results,
+            "_grade": target,
+            "routing_log": routing_log,
+        }
+
+    def route_on_grade(state: AgentState) -> Literal["synthesize_answer", "rewrite_query"]:
+        """Read _grade from state to determine next node after grade_sub_questions."""
+        return state.get("_grade", "rewrite_query")
 
     def rewrite_query(state: AgentState):
         """Analyze what's missing from current context and generate a targeted search query.
@@ -246,9 +286,19 @@ def build_agentic_rag(retriever, llm) -> Callable:
         response = llm.invoke([{"role": "user", "content": prompt}])
 
         iteration = state.get("iteration", 0) + 1
+        target = "generate_query" if iteration < MAX_ITERATIONS else "synthesize_answer"
+        routing_log = list(state.get("routing_log", []))
+        routing_log.append({
+            "from": "rewrite_query",
+            "to": target,
+            "reason": f"Self-correction iteration {iteration}/{MAX_ITERATIONS}" if iteration < MAX_ITERATIONS else f"Max iterations ({MAX_ITERATIONS}) reached",
+            "iteration": iteration,
+        })
+
         return {
             "messages": [HumanMessage(content=response.content)],
             "iteration": iteration,
+            "routing_log": routing_log,
         }
 
     def synthesize_answer(state: AgentState):
@@ -279,6 +329,7 @@ def build_agentic_rag(retriever, llm) -> Callable:
     workflow.add_node("generate_query", generate_query)
     workflow.add_node("retrieve", tool_node)
     workflow.add_node("collect_contexts", collect_contexts)
+    workflow.add_node("grade_sub_questions", grade_sub_questions)
     workflow.add_node("rewrite_query", rewrite_query)
     workflow.add_node("synthesize_answer", synthesize_answer)
 
@@ -292,10 +343,11 @@ def build_agentic_rag(retriever, llm) -> Callable:
     )
 
     workflow.add_edge("retrieve", "collect_contexts")
+    workflow.add_edge("collect_contexts", "grade_sub_questions")
 
     workflow.add_conditional_edges(
-        "collect_contexts",
-        grade_sub_questions,
+        "grade_sub_questions",
+        route_on_grade,
         {"synthesize_answer": "synthesize_answer", "rewrite_query": "rewrite_query"},
     )
 
@@ -320,6 +372,8 @@ def build_agentic_rag(retriever, llm) -> Callable:
             "sub_questions": [],
             "sub_answers": [],
             "_grade": "",
+            "raw_chunks": [],
+            "routing_log": [],
         }
         result = graph.invoke(initial_state)
 
@@ -342,6 +396,8 @@ def build_agentic_rag(retriever, llm) -> Callable:
             "main_intent": result.get("main_intent", ""),
             "sub_questions": result.get("sub_questions", []),
             "sub_answers": result.get("sub_answers", []),
+            "raw_chunks": result.get("raw_chunks", []),
+            "routing_log": result.get("routing_log", []),
         }
 
     def stream_run(query: str) -> Generator[dict, None, None]:
@@ -367,6 +423,8 @@ def build_agentic_rag(retriever, llm) -> Callable:
             "sub_questions": [],
             "sub_answers": [],
             "_grade": "",
+            "raw_chunks": [],
+            "routing_log": [],
         }
         for chunk in graph.stream(
             initial_state,

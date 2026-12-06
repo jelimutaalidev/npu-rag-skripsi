@@ -14,6 +14,13 @@ Usage:
     streamlit run demo/demo.py
 """
 
+import os
+import sys
+
+# Ensure project root is on sys.path so `from demo.xxx` works
+# regardless of which directory streamlit is launched from.
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from typing import Any, Generator
 
 import streamlit as st
@@ -123,6 +130,14 @@ def _capture_state_from_stream(
         Unmodified StreamPart dicts from ``raw_stream``.
     """
     for chunk in raw_stream:
+        # LangGraph v2 stream yields tuples: ('messages', ...) or ('updates', ...)
+        # Convert to dict format for consistent processing.
+        if isinstance(chunk, tuple) and len(chunk) >= 2:
+            chunk = {"type": chunk[0], "data": chunk[1]}
+
+        if not isinstance(chunk, dict):
+            yield chunk
+            continue
         if chunk.get("type") == "updates":
             data: Any = chunk.get("data", {})
             if isinstance(data, dict):
@@ -148,6 +163,7 @@ if question:
     st.session_state.final_state = None
 
     success: bool = False
+    debug_log: list[str] = []
     try:
         agent_fn: Any = init_agent()
 
@@ -156,9 +172,33 @@ if question:
 
         # Capture state updates that flow through the stream
         accumulated_state: dict = {}
-        state_captured: Generator[dict, None, None] = _capture_state_from_stream(
-            raw_chunks, accumulated_state,
-        )
+
+        def _debug_capture(raw_stream, acc_state):
+            """Wrap stream with debug logging."""
+            chunk_count = 0
+            for chunk in raw_stream:
+                chunk_type_raw = type(chunk).__name__
+                if isinstance(chunk, tuple) and len(chunk) >= 2:
+                    chunk = {"type": chunk[0], "data": chunk[1]}
+                if not isinstance(chunk, dict):
+                    debug_log.append(f"SKIP non-dict: {chunk_type_raw}")
+                    yield chunk
+                    continue
+                ctype = chunk.get("type", "?")
+                chunk_count += 1
+                if chunk_count <= 5 or ctype == "updates":
+                    debug_log.append(f"CHUNK #{chunk_count} type={ctype} raw={chunk_type_raw}")
+                if ctype == "updates":
+                    data = chunk.get("data", {})
+                    if isinstance(data, dict):
+                        for node_name, state_update in data.items():
+                            if isinstance(state_update, dict):
+                                acc_state.update(state_update)
+                                debug_log.append(f"  UPDATE {node_name}: keys={list(state_update.keys())}")
+                yield chunk
+            debug_log.append(f"TOTAL chunks: {chunk_count}")
+
+        state_captured = _debug_capture(raw_chunks, accumulated_state)
 
         # Parse raw StreamPart dicts into simplified demo events
         parsed_events: Generator[dict, None, None] = parse_stream_chunks(
@@ -181,6 +221,7 @@ if question:
         st.session_state.answer = answer
         st.session_state.final_state = final_state
         st.session_state.question = question
+        st.session_state.debug_log = debug_log
         success = True
 
     except Exception as exc:
@@ -220,3 +261,14 @@ if not st.session_state.get("answer"):
         "lalu klik **▶ Jalankan Agent** untuk memulai demo.",
         icon="💡",
     )
+
+# 5. Debug panel in sidebar — always visible after a run
+with st.sidebar:
+    st.markdown("---")
+    st.markdown("### 🐛 Debug Log")
+    debug_log = st.session_state.get("debug_log", [])
+    if debug_log:
+        for line in debug_log:
+            st.code(line, language=None)
+    else:
+        st.caption("Belum ada debug data. Jalankan query terlebih dahulu.")

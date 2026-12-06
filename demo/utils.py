@@ -46,6 +46,13 @@ def parse_stream_chunks(
         Simplified event dicts with a ``"type"`` discriminator key.
     """
     for chunk in chunks:
+        # LangGraph v2 stream yields tuples: ('messages', ...) or ('updates', ...)
+        # Convert to dict format for consistent processing.
+        if isinstance(chunk, tuple) and len(chunk) >= 2:
+            chunk = {"type": chunk[0], "data": chunk[1]}
+
+        if not isinstance(chunk, dict):
+            continue
         chunk_type: str | None = chunk.get("type")
         data: Any = chunk.get("data")
 
@@ -66,15 +73,21 @@ def parse_stream_chunks(
                 continue
             msg, metadata = data
 
+            # Extract which LangGraph node produced this message so callers
+            # can filter tokens (e.g., only show synthesize_answer output).
+            node_name: str = ""
+            if isinstance(metadata, dict) and metadata is not None:
+                node_name = metadata.get("langgraph_node", "")
+
             # LLM text token — non-empty string content
             content: Any = getattr(msg, "content", "")
             if isinstance(content, str) and content:
-                yield {"type": "token", "content": content}
+                yield {"type": "token", "content": content, "node": node_name}
 
             # Tool call invocation — tool_calls attribute is non-empty
             tool_calls: Any = getattr(msg, "tool_calls", None)
             if tool_calls:
-                yield {"type": "tool_call", "tool_calls": tool_calls}
+                yield {"type": "tool_call", "tool_calls": tool_calls, "node": node_name}
 
 
 def extract_answer_from_stream(chunks: Generator[dict, None, None]) -> str:
