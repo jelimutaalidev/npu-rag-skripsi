@@ -1,4 +1,5 @@
 {"question": "Apa nama divisi di Universitas Nusa Putra yang memiliki fungsi untuk mengembangkan kurikulum program studi setiap lima tahun sekali?", "ground_truth": "Curriculum Development Unit (CDU)."}
+
 {"question": "Berapa batas nilai Indeks Prestasi Kumulatif (IPK) minimal yang harus dipertahankan oleh mahasiswa asing pemegang beasiswa agar izin belajarnya dapat diperpanjang?", "ground_truth": "IPK minimal 2,85."}
 {"question": "Apa saja tiga tipikal kelas perkuliahan yang ditawarkan untuk mahasiswa tingkat sarjana di Universitas Nusa Putra?", "ground_truth": "Kelas Reguler, Kelas Blended Learning, dan Kelas Internasional."}
 {"question": "Jika seorang mahasiswa program Sarjana mengambil jatah cuti akademik secara maksimal sesuai pedoman, berapa sisa waktu efektif maksimal (dalam hitungan semester) yang masih bisa ia gunakan untuk aktif berkuliah sebelum terkena status Drop Out?", "ground_truth": "Sisa waktu efektif untuk aktif berkuliah adalah 12 semester. Batas maksimal masa studi S1 adalah 14 semester. Mahasiswa berhak mengambil cuti akademik maksimal sebanyak 2 semester."}

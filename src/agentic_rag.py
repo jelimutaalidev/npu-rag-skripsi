@@ -195,12 +195,11 @@ def build_agentic_rag(retriever, llm) -> Callable:
 
         return {"contexts": contexts, "sources": sources, "previous_queries": previous_queries}
 
-    def grade_sub_questions(state: AgentState) -> Literal["synthesize_answer", "rewrite_query"]:
+    def grade_sub_questions(state: AgentState):
         """Grade whether retrieved context answers each sub-question independently.
 
-        For single questions: binary yes/no (backward compatible).
-        For multi-part questions: per sub-question evaluation. If at least one sub-question
-        is answered, route to synthesize_answer for partial answer. Otherwise, rewrite.
+        Returns state update with sub_answers and _grade routing key.
+        A separate route_on_grade function reads _grade for conditional routing.
         """
         sub_qs = state.get("sub_questions", [])
         all_context = "\n\n".join(state.get("contexts", []))
@@ -212,7 +211,10 @@ def build_agentic_rag(retriever, llm) -> Callable:
             )
             response = llm.invoke([{"role": "user", "content": prompt}])
             is_yes = "ya" in response.content.strip().lower()
-            return "synthesize_answer" if is_yes else "rewrite_query"
+            return {
+                "sub_answers": [{"sub_q": state["messages"][0].content, "found": is_yes}],
+                "_grade": "synthesize_answer" if is_yes else "rewrite_query",
+            }
 
         results = []
         found_any = False
@@ -224,10 +226,14 @@ def build_agentic_rag(retriever, llm) -> Callable:
             if found:
                 found_any = True
 
-        state["sub_answers"] = results
-        if found_any:
-            return "synthesize_answer"
-        return "rewrite_query"
+        return {
+            "sub_answers": results,
+            "_grade": "synthesize_answer" if found_any else "rewrite_query",
+        }
+
+    def route_on_grade(state: AgentState) -> Literal["synthesize_answer", "rewrite_query"]:
+        """Read _grade from state to determine next node after grade_sub_questions."""
+        return state.get("_grade", "rewrite_query")
 
     def rewrite_query(state: AgentState):
         """Analyze what's missing from current context and generate a targeted search query.
@@ -261,7 +267,10 @@ def build_agentic_rag(retriever, llm) -> Callable:
 
     def route_on_tool_calls(state: AgentState) -> Literal["retrieve", END]:
         """Route based on whether the model requested tool calls."""
-        last_message = state["messages"][-1]
+        messages = state.get("messages", [])
+        if not messages:
+            return END
+        last_message = messages[-1]
         if getattr(last_message, "tool_calls", None):
             return "retrieve"
         return END
@@ -279,6 +288,7 @@ def build_agentic_rag(retriever, llm) -> Callable:
     workflow.add_node("generate_query", generate_query)
     workflow.add_node("retrieve", tool_node)
     workflow.add_node("collect_contexts", collect_contexts)
+    workflow.add_node("grade_sub_questions", grade_sub_questions)
     workflow.add_node("rewrite_query", rewrite_query)
     workflow.add_node("synthesize_answer", synthesize_answer)
 
@@ -292,10 +302,11 @@ def build_agentic_rag(retriever, llm) -> Callable:
     )
 
     workflow.add_edge("retrieve", "collect_contexts")
+    workflow.add_edge("collect_contexts", "grade_sub_questions")
 
     workflow.add_conditional_edges(
-        "collect_contexts",
-        grade_sub_questions,
+        "grade_sub_questions",
+        route_on_grade,
         {"synthesize_answer": "synthesize_answer", "rewrite_query": "rewrite_query"},
     )
 
