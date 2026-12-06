@@ -6,3 +6,14 @@ data/chroma_db/
 .venv/
 *.egg-info/
 skripsi-md/
+
+# Local artifacts / scratch
+.worktrees/
+.mimocode/
+.playwright-mcp/
+.pytest_cache/
+demo/data/
+demo/test-*
+docs/Naskah Presentasi Sidang Skripsi.docx
+skripsi-rapih.md
+_skripsi_text.txt
