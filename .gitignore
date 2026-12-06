@@ -5,3 +5,17 @@ data/results/
 data/chroma_db/
 .venv/
 *.egg-info/
+
+# Local artifacts / scratch
+.worktrees/
+.mimocode/
+.playwright-mcp/
+skripsi-exploded/
+data/chroma_db_stale_282/
+.pytest_cache/
+server_stdout.txt
+server_stderr.txt
+_dream_query*.py
+_verify_ch4*.py
+edit_skripsi*.py
+fix_heading_styles.py
