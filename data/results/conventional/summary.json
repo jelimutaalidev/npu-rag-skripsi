@@ -1,0 +1,10 @@
+{
+  "metrics": {
+    "faithfulness": 0.6296296296296295,
+    "answer_relevancy": 0.6034636232588027,
+    "context_precision": 0.3333333333074074,
+    "context_recall": 0.6111111111111112,
+    "answer_correctness": 0.5963078453493983
+  },
+  "num_questions": 9
+}
